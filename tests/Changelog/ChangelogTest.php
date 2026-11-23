@@ -599,7 +599,46 @@ final class ChangelogTest extends TestCase
         );
     }
 
-    public function testCurrentApVersionIs0316Beta(): void
+    public function test040BetaDocumentsArticles(): void
+    {
+        $this->assertMatchesRegularExpression(
+            '/(?im)^##\s+\[0\.4\.0-beta\]\s+-\s+2026-11-23\s*$/',
+            $this->changelog,
+            'Missing dated ## [0.4.0-beta] - 2026-11-23 heading'
+        );
+        $matched = preg_match(
+            '/(?ims)^##\s+\[0\.4\.0-beta\][^\n]*\n(.*?)(?=^##\s+\[|\z)/',
+            $this->changelog,
+            $m
+        );
+        $this->assertSame(1, $matched, 'Missing ## [0.4.0-beta] body');
+        $body = $m[1];
+        $this->assertMatchesRegularExpression('/(?im)^###\s+Package\s*$/', $body);
+        $this->assertMatchesRegularExpression('/(?im)^###\s+Added\s*$/', $body);
+        $lower = strtolower($body);
+        foreach (
+            [
+                'package-release.php',
+                'no telemetry',
+                'article',
+                'ap_module_articles',
+                'settings > articles',
+                'table of contents',
+            ] as $phrase
+        ) {
+            $this->assertStringContainsString(
+                $phrase,
+                $lower,
+                "[0.4.0-beta] should mention {$phrase}"
+            );
+        }
+        $this->assertTrue(
+            str_contains($body, '**14**') || str_contains($body, ' 14'),
+            '[0.4.0-beta] should record schema 14'
+        );
+    }
+
+    public function testCurrentApVersionIs040Beta(): void
     {
         $versionPath = $this->root . '/ap-includes/version.php';
         $this->assertFileIsReadable($versionPath);
@@ -612,9 +651,9 @@ final class ChangelogTest extends TestCase
         );
         $this->assertSame(1, $matched, 'ap-includes/version.php should define AP_VERSION');
         $this->assertSame(
-            '0.3.16-beta',
+            '0.4.0-beta',
             $m[1],
-            'AP_VERSION must be 0.3.16-beta for this release'
+            'AP_VERSION must be 0.4.0-beta for this release'
         );
     }
 }

@@ -432,15 +432,28 @@ def test_0316_beta_documents_export_moderation_attachments(changelog_text: str) 
         assert phrase in lower, f"[0.3.16-beta] should mention {phrase}"
 
 
-def test_current_ap_version_is_0316_beta() -> None:
+def test_040_beta_documents_articles(changelog_text: str) -> None:
+    heading = re.search(
+        r"(?im)^##\s+\[0\.4\.0-beta\]\s+-\s+2026-11-23\s*$",
+        changelog_text,
+    )
+    assert heading, "Missing dated ## [0.4.0-beta] - 2026-11-23 heading"
+    body = _section_body(changelog_text, "0.4.0-beta")
+    lower = body.lower()
+    for phrase in ("package-release.php", "no telemetry", "article",
+                   "ap_module_articles", "settings > articles", "table of contents"):
+        assert phrase in lower, f"[0.4.0-beta] should mention {phrase}"
+
+
+def test_current_ap_version_is_040_beta() -> None:
     version_php = VERSION_PHP.read_text(encoding="utf-8")
     match = re.search(
         r"define\s*\(\s*['\"]AP_VERSION['\"]\s*,\s*['\"]([^'\"]+)['\"]\s*\)",
         version_php,
     )
     assert match, "ap-includes/version.php should define AP_VERSION"
-    assert match.group(1) == "0.3.16-beta", (
-        "AP_VERSION must be 0.3.16-beta for this release "
+    assert match.group(1) == "0.4.0-beta", (
+        "AP_VERSION must be 0.4.0-beta for this release "
         f"(found {match.group(1)})"
     )
 
