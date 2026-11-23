@@ -306,6 +306,12 @@ function ap_bootstrap(): void
     require_once AP_ABSPATH . 'ap-includes/class-ap-post-visibility.php';
     // Taxonomies: categories, tags, custom taxonomies, term relationships.
     require_once AP_ABSPATH . 'ap-includes/class-ap-taxonomy.php';
+    // Articles content type (stable /articles/ URLs, TOC, series, topics).
+    require_once AP_ABSPATH . 'ap-includes/class-ap-article.php';
+    require_once AP_ABSPATH . 'ap-includes/class-ap-article-toc.php';
+    require_once AP_ABSPATH . 'ap-includes/class-ap-article-history.php';
+    require_once AP_ABSPATH . 'ap-includes/class-ap-article-series.php';
+    require_once AP_ABSPATH . 'ap-includes/class-ap-article-topics.php';
     // Comments: nested threads, moderation, pluggable spam hooks.
     require_once AP_ABSPATH . 'ap-includes/class-ap-comment.php';
     // AP-J1: member comment moderation (comment_moderation_members).
@@ -468,8 +474,14 @@ function ap_bootstrap(): void
     if (class_exists('AP_Post', false)) {
         AP_Post::ensureBuiltins();
     }
+    if (class_exists('AP_Article', false)) {
+        AP_Article::register();
+    }
     if (class_exists('AP_Taxonomy', false)) {
         AP_Taxonomy::ensureBuiltins();
+    }
+    if (class_exists('AP_Article_Topics', false)) {
+        AP_Article_Topics::register();
     }
     // Ensure default roles exist (idempotent; does not overwrite custom maps).
     if (class_exists('AP_Roles', false)) {

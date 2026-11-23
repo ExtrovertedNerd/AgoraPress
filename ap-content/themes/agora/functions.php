@@ -148,6 +148,36 @@ function agora_enqueue_assets(): void
     } elseif ($styleCss !== '') {
         ap_enqueue_style('agora-style', $styleCss, [], $ver);
     }
+
+    if (agora_is_article_view() && $templateUri !== '') {
+        $deps = $styleCss !== '' ? ['agora-style'] : [];
+        ap_enqueue_style('agora-article', $templateUri . '/article.css', $deps, $ver);
+    }
+}
+
+/**
+ * Whether the main query is an article single, archive, or topic archive.
+ */
+function agora_is_article_view(): bool
+{
+    if (!isset($GLOBALS['ap_query']) || !($GLOBALS['ap_query'] instanceof AP_Query)) {
+        return false;
+    }
+    $q = $GLOBALS['ap_query'];
+    if ($q->is_singular && isset($q->post) && $q->post instanceof AP_Post && $q->post->post_type === 'article') {
+        return true;
+    }
+    $types = $q->get('post_type', '');
+    $type = is_array($types) ? (string) ($types[0] ?? '') : (string) $types;
+    if ($q->is_post_type_archive && $type === 'article') {
+        return true;
+    }
+    $topic = trim((string) $q->get('article_topic', ''));
+    if ($topic !== '' || ($q->is_tax && $type === 'article')) {
+        return true;
+    }
+
+    return false;
 }
 
 /**

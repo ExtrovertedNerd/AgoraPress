@@ -323,6 +323,11 @@ class AP_Rewrite
             'ap_forum_view=topic&topic_slug=$matches[1]&paged=$matches[2]';
         $rules['topic/([^/]+)/?$'] = 'ap_forum_view=topic&topic_slug=$matches[1]';
 
+        // Articles: stable /articles/ URLs (before structure / page catch-all).
+        if (class_exists('AP_Article', false) && method_exists('AP_Article', 'rewriteRules')) {
+            $rules = array_merge($rules, AP_Article::rewriteRules());
+        }
+
         // Structure-derived single post rule (+ optional trailing page/N for multipage).
         $postRule = self::structureToRule($structure);
         if ($postRule !== null) {
@@ -611,7 +616,7 @@ class AP_Rewrite
         $stringKeys = [
             'name', 'pagename', 'author_name', 's', 'category_name', 'tag', 'post_type', 'post_status', 'feed',
             'ap_forum_view', 'forum_slug', 'topic_slug', 'ap_forum', 'forum_s',
-            'sitemap', 'robots', 'rest_route',
+            'sitemap', 'robots', 'rest_route', 'article_topic',
         ];
 
         foreach ($intKeys as $key) {
@@ -840,6 +845,10 @@ class AP_Rewrite
             }
         }
 
+        if ($obj->post_type === 'article' && class_exists('AP_Article', false)) {
+            return AP_Article::permalink($obj, $db);
+        }
+
         if (!self::usingPermalinks($db)) {
             return self::homeUrl('?p=' . $obj->ID, $db);
         }
@@ -922,6 +931,10 @@ class AP_Rewrite
         if ($tax === 'post_tag') {
             return self::homeUrl('/' . self::getTagBase($db) . '/' . $slug . '/', $db);
         }
+        if ($tax === 'article_topic' && class_exists('AP_Article', false)) {
+            return AP_Article::topicUrl($slug, $db);
+        }
+
 
         // Custom taxonomies: /{taxonomy}/{slug}/ until CPT rewrite lands.
         $base = self::sanitizeSlug($tax !== '' ? $tax : 'term');
@@ -1217,7 +1230,7 @@ NGINX;
             $stringKeys = [
                 'name', 'pagename', 's', 'tag', 'category_name', 'author_name',
                 'ap_forum_view', 'forum_slug', 'topic_slug', 'ap_forum', 'forum_s',
-                'rest_route', 'feed', 'sitemap',
+                'rest_route', 'feed', 'sitemap', 'article_topic',
             ];
             $keepString = in_array($key, $stringKeys, true);
             if (is_numeric($value) && !$keepString) {
@@ -1257,6 +1270,7 @@ NGINX;
             'category_name' => 'string',
             'tag' => 'string',
             'tag_id' => 'int',
+            'article_topic' => 'string',
             'feed' => 'string',
             'preview' => 'string',
             // XML sitemaps + robots.txt.

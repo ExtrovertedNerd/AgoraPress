@@ -11,6 +11,12 @@ Older releases (**0.3.11-beta** through **0.3.9-beta**, and **0.3.8-beta** throu
 
 ### Added
 
+- Articles content type: a public `article` post type that reuses the post engine, with stable
+  `/articles/{slug}/` permalinks (and `/articles/` plus `/articles/topic/{slug}/` listings) that
+  stay non-dated even when blog permalinks use the date. Reading layout adds a table of contents
+  with section anchors, a last-updated date, revision notes, series previous/next links, and
+  topic assignment. ACP: Articles and Article Topics under Content.
+
 ### Changed
 
 ## [0.3.16-beta] - 2026-11-20

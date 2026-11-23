@@ -155,6 +155,7 @@ class AP_Query
         'tag__not_in' => [],
         'tag__and' => [],
         'tag_slug__in' => [],
+        'article_topic' => '',
         'tax_query' => [],
         'ignore_sticky_posts' => true,
         'suppress_filters' => false,
@@ -293,6 +294,9 @@ class AP_Query
         $this->query_vars['tag_slug__in'] = $this->normalizeSlugList($this->query_vars['tag_slug__in']);
         if (!is_array($this->query_vars['tax_query'])) {
             $this->query_vars['tax_query'] = [];
+        }
+        if (class_exists('AP_Article_Topics', false)) {
+            $this->query_vars = AP_Article_Topics::applyQueryVars($this->query_vars);
         }
 
         $this->fillQueryFlags();

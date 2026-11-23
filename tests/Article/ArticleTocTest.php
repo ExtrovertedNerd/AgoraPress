@@ -49,7 +49,7 @@ final class ArticleTocTest extends TestCase
         $out = AP_Article_Toc::addAnchors($html);
         $this->assertStringContainsString('<h2 id="intro">Intro</h2>', $out);
         $this->assertStringContainsString('<h2 id="keep">Kept</h2>', $out);
-        $this->assertSame($html, AP_Article_Toc::addAnchors('<p>No headings</p>'));
+        $this->assertSame('<p>No headings</p>', AP_Article_Toc::addAnchors('<p>No headings</p>'));
 
         $processed = AP_Article_Toc::process($html);
         $this->assertSame($out, $processed['content']);

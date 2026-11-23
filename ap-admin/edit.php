@@ -64,7 +64,7 @@ $listTable->prepareItems($_GET);
 $plural = AP_Admin::postTypeLabel($postType, false);
 $singular = AP_Admin::postTypeLabel($postType, true);
 $ap_admin_title = $plural;
-$ap_admin_screen = $postType === 'page' ? 'pages' : 'posts';
+$ap_admin_screen = $postType === 'page' ? 'pages' : ($postType === 'article' ? 'articles' : 'posts');
 $ap_admin_body_class = 'ap-edit-php post-type-' . $postType;
 
 require __DIR__ . '/admin-header.php';

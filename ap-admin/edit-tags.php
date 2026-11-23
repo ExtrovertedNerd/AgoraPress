@@ -120,7 +120,7 @@ if (($action === 'edit' || isset($_GET['tag_ID'])) && $editId > 0 && !isset($_PO
 $label = AP_Admin_Terms::taxonomyLabel($taxonomy, false);
 $singular = AP_Admin_Terms::taxonomyLabel($taxonomy, true);
 $ap_admin_title = $editing !== null ? ('Edit ' . $singular) : $label;
-$ap_admin_screen = $taxonomy === 'post_tag' ? 'tags' : ($taxonomy === 'category' ? 'categories' : 'posts');
+$ap_admin_screen = $taxonomy === 'post_tag' ? 'tags' : ($taxonomy === 'category' ? 'categories' : ($taxonomy === 'article_topic' ? 'article-topics' : 'posts'));
 $ap_admin_body_class = 'ap-edit-tags taxonomy-' . $taxonomy;
 
 require __DIR__ . '/admin-header.php';

@@ -60,7 +60,7 @@ AP_Admin::consumeQueryNotice();
 
 $singular = AP_Admin::postTypeLabel($postType, true);
 $ap_admin_title = 'Edit ' . $singular;
-$ap_admin_screen = $postType === 'page' ? 'pages' : 'posts';
+$ap_admin_screen = $postType === 'page' ? 'pages' : ($postType === 'article' ? 'articles' : 'posts');
 $ap_admin_body_class = 'ap-post-php post-type-' . $postType;
 
 require __DIR__ . '/admin-header.php';

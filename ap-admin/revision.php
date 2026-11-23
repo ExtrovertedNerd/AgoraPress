@@ -79,7 +79,7 @@ AP_Admin::consumeQueryNotice();
 
 $singular = AP_Admin::postTypeLabel($postType, true);
 $ap_admin_title = 'Revisions: ' . ($parent->post_title !== '' ? $parent->post_title : '(no title)');
-$ap_admin_screen = $postType === 'page' ? 'pages' : 'posts';
+$ap_admin_screen = $postType === 'page' ? 'pages' : ($postType === 'article' ? 'articles' : 'posts');
 $ap_admin_body_class = 'ap-revision-php post-type-' . $postType;
 
 require __DIR__ . '/admin-header.php';

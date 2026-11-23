@@ -227,6 +227,7 @@ class AP_Admin_Post_Edit
             }
 
             self::savePostTaxonomies($newId, $postType, $input, $db);
+            self::saveArticleExtras($newId, $postType, $input, $db);
 
             return [
                 'ok' => true,
@@ -262,6 +263,7 @@ class AP_Admin_Post_Edit
         }
 
         self::savePostTaxonomies($id, $postType, $input, $db);
+        self::saveArticleExtras($id, $postType, $input, $db);
 
         // Clear this author's autosave after a successful real save (content is now live).
         if (AP_Post::typeSupports($postType, 'revisions')) {
@@ -321,6 +323,62 @@ class AP_Admin_Post_Edit
                 preg_split('/\s*,\s*/', $raw) ?: []
             )));
             AP_Taxonomy::setObjectTerms($postId, $names, 'post_tag', false, $db);
+        }
+
+        if (in_array('article_topic', $objectTaxonomies, true) && class_exists('AP_Article_Topics', false)) {
+            $raw = $input['article_topic'] ?? [];
+            if (isset($input['tax_input']) && is_array($input['tax_input']) && isset($input['tax_input']['article_topic'])) {
+                $raw = $input['tax_input']['article_topic'];
+            }
+            if (!is_array($raw)) {
+                $raw = $raw !== '' && $raw !== null ? [$raw] : [];
+            }
+            $extra = trim((string) ($input['article_topic_new'] ?? ''));
+            if ($extra !== '') {
+                foreach (preg_split('/\s*,\s*/', $extra) ?: [] as $name) {
+                    $name = trim((string) $name);
+                    if ($name !== '') {
+                        $raw[] = $name;
+                    }
+                }
+            }
+            AP_Article_Topics::set($postId, $raw, $db);
+        }
+    }
+
+    /**
+     * Persist article series membership and an optional revision note.
+     *
+     * @param array<string, mixed> $input
+     */
+    private static function saveArticleExtras(int $postId, string $postType, array $input, ?AP_DB $db): void
+    {
+        if ($postType !== 'article' || $postId < 1) {
+            return;
+        }
+
+        if (class_exists('AP_Article_Series', false)) {
+            $slug = is_string($input['article_series'] ?? null) ? (string) $input['article_series'] : '';
+            $order = (int) ($input['article_series_order'] ?? 0);
+            AP_Article_Series::set($postId, $slug, $order, $db);
+        }
+
+        if (!class_exists('AP_Article_History', false)) {
+            return;
+        }
+        $note = is_string($input['article_revision_note'] ?? null)
+            ? trim((string) $input['article_revision_note'])
+            : '';
+        if ($note === '') {
+            return;
+        }
+        $revs = class_exists('AP_Post', false) ? AP_Post::getRevisions($postId, [], $db) : [];
+        $revId = $revs !== [] ? (int) $revs[0]->ID : 0;
+        if ($revId < 1 && class_exists('AP_Post', false)) {
+            $revId = AP_Post::saveRevision($postId, $db);
+        }
+        if ($revId > 0) {
+            AP_Article_History::setNote($revId, $note, $db);
         }
     }
 
@@ -1150,6 +1208,64 @@ class AP_Admin_Post_Edit
             $html .= '<p class="description"><a href="'
                 . ap_esc_url(AP_Admin::url('edit-tags.php', ['taxonomy' => 'post_tag']))
                 . '">Manage tags</a></p>';
+            $html .= '</div></div>';
+        }
+
+        if ($postType === 'article') {
+            $selectedTopics = [];
+            $seriesSlug = '';
+            $seriesOrder = 0;
+            if (!$isNew && $db instanceof AP_DB) {
+                if (class_exists('AP_Article_Topics', false)) {
+                    $selectedTopics = AP_Article_Topics::get($id, $db);
+                }
+                if (class_exists('AP_Article_Series', false)) {
+                    $seriesSlug = AP_Article_Series::slug($id, $db);
+                    $seriesOrder = AP_Article_Series::order($id, $db);
+                }
+            }
+            $selectedIds = [];
+            foreach ($selectedTopics as $term) {
+                $selectedIds[] = (int) ($term->term_id ?? 0);
+            }
+            $html .= '<div class="ap-metabox ap-metabox-article-topics">';
+            $html .= '<h3 class="ap-metabox-title">Topics</h3>';
+            $html .= '<div class="ap-metabox-body">';
+            if (class_exists('AP_Taxonomy', false) && $db instanceof AP_DB) {
+                $allTopics = AP_Taxonomy::getTerms('article_topic', ['hide_empty' => false], $db);
+                foreach ($allTopics as $term) {
+                    $tid = (int) ($term->term_id ?? 0);
+                    $tname = (string) ($term->name ?? '');
+                    $html .= '<label><input type="checkbox" name="article_topic[]" value="'
+                        . (string) $tid . '"'
+                        . (in_array($tid, $selectedIds, true) ? ' checked' : '')
+                        . ' /> ' . ap_esc_html($tname) . '</label><br />';
+                }
+            }
+            $html .= '<p><label for="article_topic_new">Add topics</label><br />'
+                . '<input type="text" name="article_topic_new" id="article_topic_new" class="widefat" '
+                . 'placeholder="comma-separated names" /></p>';
+            $html .= '<p class="description"><a href="'
+                . ap_esc_url(AP_Admin::url('edit-tags.php', ['taxonomy' => 'article_topic']))
+                . '">Manage topics</a></p>';
+            $html .= '</div></div>';
+
+            $html .= '<div class="ap-metabox ap-metabox-article-series">';
+            $html .= '<h3 class="ap-metabox-title">Series</h3>';
+            $html .= '<div class="ap-metabox-body">';
+            $html .= '<p><label for="article_series">Series slug</label><br />'
+                . '<input type="text" name="article_series" id="article_series" class="widefat" value="'
+                . ap_esc_attr($seriesSlug) . '" /></p>';
+            $html .= '<p><label for="article_series_order">Order in series</label><br />'
+                . '<input type="number" name="article_series_order" id="article_series_order" min="0" value="'
+                . (string) $seriesOrder . '" /></p>';
+            $html .= '</div></div>';
+
+            $html .= '<div class="ap-metabox ap-metabox-article-note">';
+            $html .= '<h3 class="ap-metabox-title">Revision note</h3>';
+            $html .= '<div class="ap-metabox-body">';
+            $html .= '<p><label for="article_revision_note">Note for this update</label><br />'
+                . '<textarea name="article_revision_note" id="article_revision_note" rows="3" class="widefat"></textarea></p>';
             $html .= '</div></div>';
         }
 

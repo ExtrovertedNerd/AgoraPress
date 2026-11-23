@@ -1,0 +1,77 @@
+/* Article reading layout (loaded on article singles and archives). */
+
+.ap-article-updated {
+    color: var(--ap-muted, #555);
+    font-size: 0.95rem;
+}
+
+.ap-article-topics {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 1.25rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 0.8rem;
+}
+
+.ap-article-toc {
+    border: 1px solid var(--ap-border, #ddd);
+    padding: 1rem 1.25rem;
+    margin: 0 0 1.5rem;
+    background: var(--ap-surface, transparent);
+}
+
+.ap-article-toc__title {
+    margin: 0 0 0.5rem;
+    font-size: 1.1rem;
+}
+
+.ap-article-toc__list {
+    margin: 0;
+    padding-left: 1.25rem;
+}
+
+.ap-article-toc__item--h3 {
+    margin-left: 0.75rem;
+}
+
+.ap-article-toc__item--h4 {
+    margin-left: 1.5rem;
+}
+
+.ap-article-series {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 1.25rem;
+    align-items: baseline;
+    margin: 1.5rem 0;
+    padding-top: 1rem;
+    border-top: 1px solid var(--ap-border, #ddd);
+}
+
+.ap-article-series__name {
+    margin: 0;
+    font-weight: 600;
+}
+
+.ap-article-history {
+    margin: 1.5rem 0 0;
+    padding-top: 1rem;
+    border-top: 1px solid var(--ap-border, #ddd);
+}
+
+.ap-article-history__title {
+    font-size: 1.1rem;
+    margin: 0 0 0.5rem;
+}
+
+.ap-article-history__list {
+    margin: 0;
+    padding-left: 1.25rem;
+}
+
+.ap-article-teaser__topics {
+    color: var(--ap-muted, #555);
+    font-size: 0.9rem;
+    margin: 0 0 0.5rem;
+}

@@ -33,7 +33,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 
 $singular = AP_Admin::postTypeLabel($postType, true);
 $ap_admin_title = 'Add New ' . $singular;
-$ap_admin_screen = $postType === 'page' ? 'pages' : 'posts';
+$ap_admin_screen = $postType === 'page' ? 'pages' : ($postType === 'article' ? 'articles' : 'posts');
 $ap_admin_body_class = 'ap-post-new post-type-' . $postType;
 
 require __DIR__ . '/admin-header.php';
