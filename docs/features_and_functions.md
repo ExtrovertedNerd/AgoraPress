@@ -19,11 +19,12 @@
 | Static Pages | `ap_module_static_pages` | on (`1`) | Settings → Modules (`options-modules.php`) | [admin.md](admin.md#settings) · [install.md](install.md) |
 | Blog | `ap_module_blog` | on (`1`) | Settings → Modules (`options-modules.php`) | [admin.md](admin.md#settings) |
 | Forum | `ap_module_forum` | on (`1`) | Settings → Modules (`options-modules.php`) | [forums.md](forums.md) · [admin.md](admin.md#forums) |
+| Articles | `ap_module_articles` | on (`1`) | Settings → Modules (`options-modules.php`) | [admin.md](admin.md#settings) |
 
 | Toggle how | Not this |
 |------------|----------|
-| Settings → Modules, or `php ap-cli option set ap_module_{static_pages\|blog\|forum} 0\|1` | **No** `php ap-cli module` / `php ap-cli forum` |
-| Constraint | At least one of the three modules must stay on |
+| Settings → Modules, or `php ap-cli option set ap_module_{static_pages\|blog\|forum\|articles} 0\|1` | **No** `php ap-cli module` / `php ap-cli forum` |
+| Constraint | At least one of the four modules must stay on (Articles counts) |
 
 ## Operator-facing options
 
@@ -32,6 +33,7 @@
 | `ap_module_static_pages` | `1` | Settings → Modules | [admin.md](admin.md#settings) |
 | `ap_module_blog` | `1` | Settings → Modules | [admin.md](admin.md#settings) |
 | `ap_module_forum` | `1` | Settings → Modules | [forums.md](forums.md) |
+| `ap_module_articles` | `1` | Settings → Modules | [admin.md](admin.md#settings) |
 | `blogname` | (installer `--site-title`) | Settings → General | [admin.md](admin.md#settings) |
 | `blogdescription` | `''` | Settings → General | [admin.md](admin.md#settings) |
 | `siteurl` | (installer `--site-url`) | Settings → General | [admin.md](admin.md#settings) |
@@ -517,8 +519,9 @@
 | `options-media.php` | Media sizes | `manage_options` | [admin.md](admin.md#settings) |
 | `options-permalink.php` | Permalinks | `manage_options` | [admin.md](admin.md#settings) · [rewrites.md](rewrites.md) |
 | `options-privacy.php` | Privacy policy page | `manage_privacy_options` (`manage_options` fallback) | [admin.md](admin.md#settings) |
-| `options-modules.php` | Pages / Blog / Forum toggles | `manage_options` | [admin.md](admin.md#settings) |
+| `options-modules.php` | Pages / Blog / Forum / Articles toggles | `manage_options` | [admin.md](admin.md#settings) |
 | `options-forums.php` | Forum settings | `manage_options` | [admin.md](admin.md#settings) · [forums.md](forums.md) · **Allow topic email notifications**: [admin.md](admin.md#topic-email-notifications) |
+| `options-articles.php` | Article settings | `manage_options` | [admin.md](admin.md#settings) |
 | `options-hall-of-fame.php` | Voluntary handshake (join / leave / dismiss) | `manage_options` | [admin.md](admin.md#hall-of-fame-handshake) |
 | `analytics.php` | Tools → Analytics | `manage_options` | [admin.md](admin.md#tools) |
 | `site-health.php` | Tools → Site Health (outbound-mail last error; does **not** send) | `view_site_health` (`manage_options` fallback) | [admin.md](admin.md#tools) · [troubleshooting.md](troubleshooting.md#mail-not-arriving) |

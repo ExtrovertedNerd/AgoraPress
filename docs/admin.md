@@ -20,7 +20,7 @@ meta-caps are in [roles.md](roles.md).
 `ap-admin/includes/class-ap-admin-terms.php` (`AP_Admin_Terms`),
 `ap-admin/includes/class-ap-admin-user-edit.php` (`AP_Admin_User_Edit`),
 `ap-admin/edit-tags.php`, `ap-admin/options-writing.php`,
-`ap-admin/options-forums.php`, `ap-admin/forum-topics.php`,
+`ap-admin/options-forums.php`, `ap-admin/options-articles.php`, `ap-admin/forum-topics.php`,
 `ap-admin/includes/class-ap-forum-topics-list-table.php`
 (`AP_Forum_Topics_List_Table`),
 `ap-includes/class-ap-forum-moderation.php` (`AP_Forum_Moderation`),
@@ -69,7 +69,7 @@ ACP HTML sets `meta name="robots" content="noindex, nofollow"`.
 | Screen cap | Each entry script then calls `AP_Admin::requireCapability(…)` (or a meta-cap on a row). Failure is HTTP **403**. |
 | Unknown plugin page | `admin.php?page=` not in the `AP_Admin_Menu` allowlist → HTTP **404**. Body is the static string `The requested admin page was not found.` (never reflects the raw `?page=` value). The router never includes a filesystem path from query input. |
 | Nonces | State-changing forms use HMAC tokens (`_ap_nonce` / `AP_Nonce`). The ACP does **not** use PHP `$_SESSION` CSRF for those forms — see [security.md](security.md). |
-| Modules | Options `ap_module_static_pages`, `ap_module_blog`, and `ap_module_forum` hide related sidebar items and deny the matching screens (HTTP 403) when off. At least one module must stay on ([Settings → Modules](#settings)). |
+| Modules | Options `ap_module_static_pages`, `ap_module_blog`, `ap_module_forum`, and `ap_module_articles` hide related sidebar items and deny the matching screens (HTTP 403) when off. At least one module must stay on; Articles counts ([Settings → Modules](#settings)). |
 | Menu | Sidebar items come from `AP_Admin::menuItems()`. Plugin pages registered with `ap_register_admin_page()` merge under Settings, Plugins, or Tools (empty `parent` → Plugins). Inactive plugins’ pages are omitted. |
 | Session path | Login and the installer need a PHP `session.save_path` **writable by the php-fpm user**. A `770` directory the fpm user is not in fails CSRF / “security token” errors — [troubleshooting.md](troubleshooting.md). |
 | Color mode | Header toggle cycles System / Light / Dark (`localStorage` key `ap_admin_color_mode`). Profile stores the same key as usermeta (`AP_Admin::COLOR_MODE_META`). The shell reads `data-ap-color-mode-pref` from that usermeta, then localStorage wins if set. Not a paywall. |
@@ -526,7 +526,7 @@ with `manage_options` accepted as a fallback).
 |------|------|----------------|
 | General | General (`options-general.php`) | `blogname`, `blogdescription`, **Site Icon** (`site_icon` attachment ID), `siteurl`, `home`, `admin_email` (site notices **and** the address used by **Send test email to admin_email**), `users_can_register`, `require_email_verification` (default on), `registration_captcha` (`off` / `math` / `guard`), extra reserved usernames (`reserved_usernames`, textarea, one login per line; plugins may add more via filter `ap_reserved_usernames`), `default_role`, `WPLANG`, `timezone_string`, `date_format`, `time_format`, `start_of_week`. Membership fields: [Public registration](#public-registration). |
 | Mail | Settings → Mail (`options-mail.php`) | Own group (not stuffed into General). From identity, `php` \| `smtp` transport, SMTP host/port/encryption/user, write-only password, **Send test email to admin_email**, last error. Depth: [Mail](#mail). |
-| Modules | Modules (`options-modules.php`) | Independent toggles for Static Pages, Blog, and Forum. At least one must remain enabled. Related menus and front-end routes follow these switches. Nonce `ap_settings_modules`. |
+| Modules | Modules (`options-modules.php`) | Independent toggles for Static Pages, Blog, Forum, and Articles. At least one must remain enabled (Articles counts). Related menus and front-end routes follow these switches. Nonce `ap_settings_modules`. |
 | Writing | Writing (`options-writing.php`) | Blog module (403 when off). Default Post Category (living term ids only — no magic `0`), smilies, default comment status on new posts. Depth: [Default post category](#default-post-category). |
 | Reading | Reading (`options-reading.php`) | `show_on_front` (`posts` / `page`), `page_on_front`, `page_for_posts`, `posts_per_page`, `posts_per_rss`, `rss_use_excerpt`. |
 | Discussion | Discussion (`options-discussion.php`) | Blog module (403 when off). Comment defaults, moderation, registration-required comments, auto-close, threading, avatars. |
@@ -534,6 +534,7 @@ with `manage_options` accepted as a fallback).
 | Permalinks | Permalinks (`options-permalink.php`) | `permalink_structure` (Plain `''`, Day and name `/%year%/%monthnum%/%day%/%postname%/`, Month and name, Numeric `/archives/%post_id%`, Post name `/%postname%/`, or custom), `category_base`, `tag_base`. Saving regenerates rewrite rules. Server `try_files` / `mod_rewrite`: [rewrites.md](rewrites.md). |
 | Privacy | Privacy (`options-privacy.php`) | Public Privacy Policy page (`wp_page_for_privacy_policy`). Links to Export / Erase Personal Data. |
 | Forums | Forums (`options-forums.php`) | Forum module (403 when off). Topics/posts per page, guest view/post, PMs, attachments (max size / allowed types), flood interval, approval, search, online, unread, signatures, **Allow topic email notifications** (`forum_topic_notify_enabled`, default off — [section below](#topic-email-notifications)), spam blacklist / max links. Per-forum ACL is on **Forums → Edit**, not here. `forum_notify_max_per_minute` is **not** on this screen. |
+| Articles | Articles (`options-articles.php`) | Articles module (403 when off: “The Articles module is disabled. Enable it under Settings → Modules.”). URL base slug (`article_base`, default `articles`), articles per archive page (`article_per_page`, `0` uses blog `posts_per_page`), table of contents on/off, minimum headings, max heading depth (default h3), public revision history, series navigation, author and last-updated date, default comment status for new articles (falls back to the blog discussion default). The Discussion “Default article settings” legend is the blog-post comment default, not this module. |
 | Hall of Fame | Hall of Fame (`options-hall-of-fame.php`) | Voluntary domain handshake — [section below](#hall-of-fame-handshake). |
 
 ---
