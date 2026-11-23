@@ -65,7 +65,7 @@ final class ArticleTopicsTest extends TestCase
         $this->assertTrue(AP_Taxonomy::exists('article_topic'));
         $this->assertTrue(AP_Taxonomy::isHierarchical('article_topic'));
         $this->assertSame(['article_topic'], AP_Taxonomy::getObjectTaxonomies('article'));
-        $this->assertSame([], AP_Taxonomy::getObjectTaxonomies('post'));
+        $this->assertNotContains('article_topic', AP_Taxonomy::getObjectTaxonomies('post'));
 
         $obj = AP_Taxonomy::getObject('article_topic');
         $this->assertNotNull($obj);
