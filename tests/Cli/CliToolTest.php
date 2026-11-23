@@ -221,7 +221,10 @@ final class CliToolTest extends TestCase
         );
         $this->assertSame('plugin', $parsed['command']);
         $this->assertTrue($parsed['skip_plugins']);
-        $this->assertStringContainsString('AgoraPress', $parsed['path']);
+        $this->assertSame(
+            rtrim(str_replace('\\', '/', $this->root), '/') . '/',
+            rtrim(str_replace('\\', '/', (string) $parsed['path']), '/') . '/'
+        );
     }
 
     public function testRunHelpExitZero(): void

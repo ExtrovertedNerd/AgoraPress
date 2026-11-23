@@ -14,6 +14,7 @@ use AP_Article;
 use AP_DB;
 use AP_Migrator;
 use AP_Post;
+use AP_Rewrite;
 use PDO;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
@@ -32,9 +33,12 @@ final class ArticleTypeTest extends TestCase
         require_once $this->root . '/ap-includes/class-ap-db.php';
         require_once $this->root . '/ap-includes/class-ap-migrator.php';
         require_once $this->root . '/ap-includes/class-ap-post.php';
+        require_once $this->root . '/ap-includes/class-ap-rewrite.php';
         require_once $this->root . '/ap-includes/class-ap-article.php';
+        require_once $this->root . '/ap-includes/functions.php';
 
         AP_Post::resetRegistry();
+        AP_Rewrite::resetCache();
 
         $pdo = new PDO('sqlite::memory:', null, null, [
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
@@ -44,11 +48,29 @@ final class ArticleTypeTest extends TestCase
         $this->db = AP_DB::fromPdo($pdo, 'sqlite', 'ap_');
         $migrator = new AP_Migrator($this->db, AP_Migrator::defaultMigrationsPath());
         $migrator->migrate();
+
+        // Dated blog structure, so permalinks prove articles stay on /articles/{slug}/.
+        $this->db->insert('options', [
+            'option_name' => 'home',
+            'option_value' => 'https://example.test',
+            'autoload' => 'yes',
+        ]);
+        $this->db->insert('options', [
+            'option_name' => 'siteurl',
+            'option_value' => 'https://example.test',
+            'autoload' => 'yes',
+        ]);
+        $this->db->insert('options', [
+            'option_name' => 'permalink_structure',
+            'option_value' => AP_Rewrite::STRUCTURE_DAY_NAME,
+            'autoload' => 'yes',
+        ]);
     }
 
     protected function tearDown(): void
     {
         AP_Post::resetRegistry();
+        AP_Rewrite::resetCache();
     }
 
     public function testRegisterCreatesPublicArticleType(): void
@@ -98,11 +120,11 @@ final class ArticleTypeTest extends TestCase
         $this->assertSame('/articles/topic/hardware/', AP_Article::topicPath('/hardware/'));
         $this->assertSame('/articles/', AP_Article::topicPath(''));
 
-        $this->assertSame('/articles/brain-in-a-jar/', AP_Article::permalink($post, $this->db));
-        $this->assertSame('/articles/brain-in-a-jar/', AP_Article::permalink($id, $this->db));
+        $this->assertSame('https://example.test/articles/brain-in-a-jar/', AP_Article::permalink($post, $this->db));
+        $this->assertSame('https://example.test/articles/brain-in-a-jar/', AP_Article::permalink($id, $this->db));
         $this->assertSame('', AP_Article::permalink(99999, $this->db));
-        $this->assertSame('/articles/', AP_Article::archiveUrl($this->db));
-        $this->assertSame('/articles/topic/hardware/', AP_Article::topicUrl('hardware', $this->db));
+        $this->assertSame('https://example.test/articles/', AP_Article::archiveUrl($this->db));
+        $this->assertSame('https://example.test/articles/topic/hardware/', AP_Article::topicUrl('hardware', $this->db));
     }
 
     public function testPermalinkFallsBackToIdWhenSlugEmpty(): void
@@ -112,7 +134,7 @@ final class ArticleTypeTest extends TestCase
         $post->ID = 42;
         $post->post_type = 'article';
         $post->post_name = '';
-        $this->assertSame('/articles/42/', AP_Article::permalink($post, $this->db));
+        $this->assertSame('https://example.test/articles/42/', AP_Article::permalink($post, $this->db));
 
         $page = new AP_Post();
         $page->ID = 7;
