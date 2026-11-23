@@ -160,6 +160,9 @@ function agora_enqueue_assets(): void
  */
 function agora_is_article_view(): bool
 {
+    if (class_exists('AP_Article', false) && !AP_Article::isEnabled(function_exists('ap_db') ? ap_db() : null)) {
+        return false;
+    }
     if (!isset($GLOBALS['ap_query']) || !($GLOBALS['ap_query'] instanceof AP_Query)) {
         return false;
     }

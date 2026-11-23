@@ -32,12 +32,14 @@ final class AP_Article_Toc
      *
      * @return list<array{level: int, text: string, id: string}>
      */
-    public static function headings(string $html): array
+    public static function headings(string $html, int $maxLevel = self::MAX_LEVEL): array
     {
         $headings = [];
         $usedIds = [];
+        $maxLevel = max(self::MIN_LEVEL, min(self::MAX_LEVEL, $maxLevel));
+        $range = implode('', range(self::MIN_LEVEL, $maxLevel));
 
-        preg_match_all('/<(h[234])\b([^>]*)>(.*?)<\/\1>/is', $html, $matches, PREG_SET_ORDER);
+        preg_match_all('/<(h[' . $range . '])\b([^>]*)>(.*?)<\/\1>/is', $html, $matches, PREG_SET_ORDER);
 
         foreach ($matches as $m) {
             $level = (int) $m[1][1];
@@ -73,16 +75,18 @@ final class AP_Article_Toc
     /**
      * Add anchor IDs to headings that lack them.
      */
-    public static function addAnchors(string $html): string
+    public static function addAnchors(string $html, int $maxLevel = self::MAX_LEVEL): string
     {
-        $headings = self::headings($html);
+        $maxLevel = max(self::MIN_LEVEL, min(self::MAX_LEVEL, $maxLevel));
+        $headings = self::headings($html, $maxLevel);
         if (empty($headings)) {
             return $html;
         }
 
+        $range = implode('', range(self::MIN_LEVEL, $maxLevel));
         $i = 0;
         return preg_replace_callback(
-            '/<(h[234])\b([^>]*)>/is',
+            '/<(h[' . $range . '])\b([^>]*)>/is',
             static function ($m) use (&$i, $headings) {
                 if ($i < count($headings)) {
                     $h = $headings[$i];
@@ -100,9 +104,9 @@ final class AP_Article_Toc
     /**
      * Generate Table of Contents HTML.
      */
-    public static function tocHtml(string $html): string
+    public static function tocHtml(string $html, int $maxLevel = self::MAX_LEVEL): string
     {
-        $headings = self::headings(self::addAnchors($html));
+        $headings = self::headings(self::addAnchors($html, $maxLevel), $maxLevel);
         if (empty($headings)) {
             return '';
         }
@@ -123,13 +127,28 @@ final class AP_Article_Toc
      *
      * @return array{content: string, toc: string, headings: list<array{level: int, text: string, id: string}>}
      */
-    public static function process(string $html): array
+    public static function process(string $html, ?AP_DB $db = null): array
     {
-        $content = self::addAnchors($html);
+        $maxLevel = self::MAX_LEVEL;
+        $minHeadings = 0;
+        $tocOn = true;
+        if (class_exists('AP_Article_Settings', false)) {
+            $tocOn = AP_Article_Settings::tocEnabled($db);
+            $minHeadings = AP_Article_Settings::tocMinHeadings($db);
+            $maxLevel = AP_Article_Settings::tocMaxDepth($db);
+        }
+
+        $content = self::addAnchors($html, $maxLevel);
+        $headings = self::headings($content, $maxLevel);
+        $toc = '';
+        if ($tocOn && count($headings) >= $minHeadings) {
+            $toc = self::tocHtml($content, $maxLevel);
+        }
+
         return [
             'content' => $content,
-            'toc' => self::tocHtml($content),
-            'headings' => self::headings($content),
+            'toc' => $toc,
+            'headings' => $headings,
         ];
     }
 }

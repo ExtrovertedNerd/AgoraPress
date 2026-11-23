@@ -378,6 +378,7 @@ final class SettingsApiTest extends TestCase
             'static_pages' => '0',
             'blog' => '0',
             'forum' => '0',
+            'articles' => '0',
         ], $this->db);
         $this->assertFalse($ok);
         // Unchanged.

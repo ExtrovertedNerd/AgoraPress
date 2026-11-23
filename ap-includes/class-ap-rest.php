@@ -783,6 +783,9 @@ class AP_Rest
             'forum' => class_exists('AP_Options', false)
                 ? AP_Options::isModuleEnabled(AP_Options::MODULE_FORUM, $db)
                 : false,
+            'articles' => class_exists('AP_Options', false)
+                ? AP_Options::isModuleEnabled(AP_Options::MODULE_ARTICLES, $db)
+                : true,
         ];
 
         return [

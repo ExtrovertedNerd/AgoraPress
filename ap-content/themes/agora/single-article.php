@@ -25,19 +25,36 @@ if (function_exists('ap_have_posts') && ap_have_posts()) {
                 $content = AP_Content_Format::format($content);
             }
         }
+        $db = function_exists('ap_db') ? ap_db() : null;
+        $showByline = !class_exists('AP_Article_Settings', false) || AP_Article_Settings::showByline($db);
+        $showHistory = !class_exists('AP_Article_Settings', false) || AP_Article_Settings::showHistory($db);
+        $showSeries = !class_exists('AP_Article_Settings', false) || AP_Article_Settings::showSeries($db);
         $processed = class_exists('AP_Article_Toc', false)
-            ? AP_Article_Toc::process($content)
+            ? AP_Article_Toc::process($content, $db)
             : ['content' => $content, 'toc' => ''];
         ?>
         <article class="ap-entry ap-entry--single ap-article" <?php echo $postId > 0 ? 'id="post-' . (int) $postId . '"' : ''; ?>>
             <h1 class="ap-entry__title"><?php agora_the_title(); ?></h1>
             <?php
-            if ($post instanceof AP_Post && class_exists('AP_Article_History', false)) {
-                $updated = AP_Article_History::lastUpdated($post);
-                if ($updated !== '') {
-                    echo '<p class="ap-article-updated">Last updated '
-                        . (function_exists('ap_esc_html') ? ap_esc_html($updated) : htmlspecialchars($updated, ENT_QUOTES, 'UTF-8'))
-                        . '</p>';
+            if ($showByline) {
+                $author = function_exists('ap_get_the_author') ? (string) ap_get_the_author() : '';
+                $updated = '';
+                if ($post instanceof AP_Post && class_exists('AP_Article_History', false)) {
+                    $updated = AP_Article_History::lastUpdated($post);
+                }
+                if ($author !== '' || $updated !== '') {
+                    echo '<p class="ap-article-byline">';
+                    if ($author !== '') {
+                        echo '<span class="ap-article-author">'
+                            . (function_exists('ap_esc_html') ? ap_esc_html($author) : htmlspecialchars($author, ENT_QUOTES, 'UTF-8'))
+                            . '</span>';
+                    }
+                    if ($updated !== '') {
+                        echo '<span class="ap-article-updated">Last updated '
+                            . (function_exists('ap_esc_html') ? ap_esc_html($updated) : htmlspecialchars($updated, ENT_QUOTES, 'UTF-8'))
+                            . '</span>';
+                    }
+                    echo '</p>';
                 }
             }
             if (class_exists('AP_Article_Topics', false) && $postId > 0 && function_exists('ap_db')) {
@@ -69,11 +86,11 @@ if (function_exists('ap_have_posts') && ap_have_posts()) {
                 <?php echo $processed['content']; ?>
             </div>
             <?php
-            if (class_exists('AP_Article_Series', false) && $postId > 0 && function_exists('ap_db')) {
-                echo AP_Article_Series::navHtml($postId, ap_db());
+            if ($showSeries && class_exists('AP_Article_Series', false) && $postId > 0 && $db instanceof AP_DB) {
+                echo AP_Article_Series::navHtml($postId, $db);
             }
-            if ($post instanceof AP_Post && class_exists('AP_Article_History', false) && function_exists('ap_db')) {
-                echo AP_Article_History::historyHtml($post, ap_db());
+            if ($showHistory && $post instanceof AP_Post && class_exists('AP_Article_History', false) && $db instanceof AP_DB) {
+                echo AP_Article_History::historyHtml($post, $db);
             }
             ?>
         </article>

@@ -413,15 +413,17 @@ class AP_Options
     }
 
     // -------------------------------------------------------------------------
-    // Modules (Static Pages / Blog / Forum)
+    // Modules (Static Pages / Blog / Forum / Articles)
     // -------------------------------------------------------------------------
 
-    /** Option keys for the three independent module toggles. */
+    /** Option keys for the independent module toggles. */
     public const MODULE_STATIC_PAGES = 'ap_module_static_pages';
 
     public const MODULE_BLOG = 'ap_module_blog';
 
     public const MODULE_FORUM = 'ap_module_forum';
+
+    public const MODULE_ARTICLES = 'ap_module_articles';
 
     /**
      * Known module slugs → option names.
@@ -434,13 +436,14 @@ class AP_Options
             'static_pages' => self::MODULE_STATIC_PAGES,
             'blog' => self::MODULE_BLOG,
             'forum' => self::MODULE_FORUM,
+            'articles' => self::MODULE_ARTICLES,
         ];
     }
 
     /**
      * Whether a core module is enabled (default true when option missing).
      *
-     * @param string $module static_pages|blog|forum (or full option name)
+     * @param string $module static_pages|blog|forum|articles (or full option name)
      */
     public static function isModuleEnabled(string $module, ?AP_DB $db = null): bool
     {
@@ -456,8 +459,9 @@ class AP_Options
 
     /**
      * Persist module toggles. At least one module must remain enabled.
+     * Articles counts toward that rule (a site may run Articles alone).
      *
-     * @param array{static_pages?: bool|string|int, blog?: bool|string|int, forum?: bool|string|int} $modules
+     * @param array{static_pages?: bool|string|int, blog?: bool|string|int, forum?: bool|string|int, articles?: bool|string|int} $modules
      *
      * @return bool False when validation fails (all off) or a write fails.
      */
@@ -481,6 +485,10 @@ class AP_Options
         $ok = true;
         foreach ($values as $option => $value) {
             $ok = self::update($option, $value, $db) && $ok;
+        }
+
+        if ($ok && class_exists('AP_Rewrite', false) && method_exists('AP_Rewrite', 'flushRules')) {
+            AP_Rewrite::flushRules($db);
         }
 
         return $ok;

@@ -263,6 +263,7 @@ class AP_Admin
             'options-privacy.php' => 'manage_privacy_options',
             'options-hall-of-fame.php' => 'manage_options',
             'options-forums.php' => 'manage_options',
+            'options-articles.php' => 'manage_options',
             // Forums (module-gated in screens)
             'forums.php' => 'manage_forums',
             'forum-edit.php' => 'manage_forums',
@@ -1475,7 +1476,7 @@ class AP_Admin
                 'url' => self::url('edit.php', ['post_type' => 'article']),
                 'active' => $current === 'articles',
                 'cap' => 'edit_posts',
-                'module' => '',
+                'module' => 'articles',
                 'section' => 'content',
             ],
             [
@@ -1484,7 +1485,7 @@ class AP_Admin
                 'url' => self::url('edit-tags.php', ['taxonomy' => 'article_topic']),
                 'active' => $current === 'article-topics',
                 'cap' => 'manage_categories',
-                'module' => '',
+                'module' => 'articles',
                 'section' => 'content',
             ],
             [
@@ -1692,6 +1693,15 @@ class AP_Admin
                 'active' => $current === 'options-forums',
                 'cap' => 'manage_options',
                 'module' => 'forum',
+                'section' => 'settings',
+            ],
+            [
+                'id' => 'options-articles',
+                'label' => 'Articles',
+                'url' => self::url('options-articles.php'),
+                'active' => $current === 'options-articles',
+                'cap' => 'manage_options',
+                'module' => 'articles',
                 'section' => 'settings',
             ],
             [

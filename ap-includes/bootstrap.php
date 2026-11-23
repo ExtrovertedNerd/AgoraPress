@@ -308,6 +308,7 @@ function ap_bootstrap(): void
     require_once AP_ABSPATH . 'ap-includes/class-ap-taxonomy.php';
     // Articles content type (stable /articles/ URLs, TOC, series, topics).
     require_once AP_ABSPATH . 'ap-includes/class-ap-article.php';
+    require_once AP_ABSPATH . 'ap-includes/class-ap-article-settings.php';
     require_once AP_ABSPATH . 'ap-includes/class-ap-article-toc.php';
     require_once AP_ABSPATH . 'ap-includes/class-ap-article-history.php';
     require_once AP_ABSPATH . 'ap-includes/class-ap-article-series.php';

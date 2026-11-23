@@ -298,6 +298,10 @@ class AP_Query
         if (class_exists('AP_Article_Topics', false)) {
             $this->query_vars = AP_Article_Topics::applyQueryVars($this->query_vars);
         }
+        if (!empty($this->query_vars['ap_article_disabled'])) {
+            $this->is_404 = true;
+            $this->query_vars['post__in'] = [0];
+        }
 
         $this->fillQueryFlags();
     }
@@ -1275,7 +1279,7 @@ class AP_Query
         }
 
         // Direct unviewable board URLs (and explicit 404 args) win over home/front/search.
-        if (!empty($qv['is_404']) || !empty($qv['ap_forum_cannot_view'])) {
+        if (!empty($qv['is_404']) || !empty($qv['ap_forum_cannot_view']) || !empty($qv['ap_article_disabled'])) {
             $this->is_404 = true;
             $this->is_home = false;
             $this->is_front_page = false;

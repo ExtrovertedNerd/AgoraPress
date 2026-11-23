@@ -325,7 +325,7 @@ class AP_Rewrite
 
         // Articles: stable /articles/ URLs (before structure / page catch-all).
         if (class_exists('AP_Article', false) && method_exists('AP_Article', 'rewriteRules')) {
-            $rules = array_merge($rules, AP_Article::rewriteRules());
+            $rules = array_merge($rules, AP_Article::rewriteRules($db));
         }
 
         // Structure-derived single post rule (+ optional trailing page/N for multipage).
@@ -734,6 +734,23 @@ class AP_Rewrite
         // Empty front request (no singular / archive selectors).
         $isHomeRequest = !$isSingular && !$isArchive
             && (empty($args['post_type']) || $args['post_type'] === 'post');
+
+        $isArticleRequest = (($args['post_type'] ?? '') === 'article')
+            || !empty($args['article_topic']);
+        if ($isArticleRequest && class_exists('AP_Article', false) && !AP_Article::isEnabled($db)) {
+            $args['ap_article_disabled'] = true;
+            $args['post__in'] = [0];
+            $args['posts_per_page'] = 1;
+            $args['no_found_rows'] = true;
+
+            return $args;
+        }
+        if ($isArticleRequest && empty($args['p']) && empty($args['name']) && empty($args['posts_per_page'])) {
+            if (class_exists('AP_Article_Settings', false)) {
+                $args['posts_per_page'] = AP_Article_Settings::perPage($db);
+            }
+            return $args;
+        }
 
         if (!$isHomeRequest) {
             return $args;

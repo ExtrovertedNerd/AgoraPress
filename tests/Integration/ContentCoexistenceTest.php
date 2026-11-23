@@ -202,6 +202,7 @@ final class ContentCoexistenceTest extends TestCase
             'static_pages' => false,
             'blog' => false,
             'forum' => false,
+            'articles' => false,
         ], $this->db));
         // Last valid combo (forum only) must still be active.
         $this->assertTrue(AP_Options::isModuleEnabled('forum', $this->db));

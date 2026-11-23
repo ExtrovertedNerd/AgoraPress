@@ -944,7 +944,11 @@ class AP_Admin_Post_Edit
         $status = $isNew ? 'draft' : $post->post_status;
         $password = $isNew ? '' : $post->post_password;
         $commentStatus = $isNew
-            ? ($postType === 'page' ? 'closed' : 'open')
+            ? ($postType === 'page'
+                ? 'closed'
+                : ($postType === 'article' && class_exists('AP_Article_Settings', false)
+                    ? AP_Article_Settings::defaultCommentStatus($db)
+                    : 'open'))
             : $post->comment_status;
         $parent = $isNew ? 0 : $post->post_parent;
         $menuOrder = $isNew ? 0 : $post->menu_order;

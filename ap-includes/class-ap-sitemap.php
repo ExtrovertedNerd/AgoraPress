@@ -356,6 +356,7 @@ class AP_Sitemap
         $blog = self::moduleOn('blog', $db);
         $pages = self::moduleOn('static_pages', $db);
         $forum = self::moduleOn('forum', $db);
+        $articles = self::moduleOn('articles', $db);
 
         if ($blog) {
             $out[] = 'posts';
@@ -368,6 +369,9 @@ class AP_Sitemap
         if ($forum) {
             $out[] = 'forums';
             $out[] = 'topics';
+        }
+        if ($articles) {
+            $out[] = 'articles';
         }
 
         // At least one provider when all modules off is unlikely (installer requires ≥1).
@@ -403,6 +407,7 @@ class AP_Sitemap
         return match ($type) {
             'posts' => self::countPosts('post', $db),
             'pages' => self::countPosts('page', $db),
+            'articles' => self::countPosts('article', $db),
             'categories' => self::countTerms('category', $db),
             'tags' => self::countTerms('post_tag', $db),
             'forums' => self::countForums($db),
@@ -423,6 +428,7 @@ class AP_Sitemap
         return match ($type) {
             'posts' => self::fetchPostUrls('post', $offset, self::MAX_URLS, $db),
             'pages' => self::fetchPostUrls('page', $offset, self::MAX_URLS, $db),
+            'articles' => self::fetchPostUrls('article', $offset, self::MAX_URLS, $db),
             'categories' => self::fetchTermUrls('category', $offset, self::MAX_URLS, $db),
             'tags' => self::fetchTermUrls('post_tag', $offset, self::MAX_URLS, $db),
             'forums' => self::fetchForumUrls($offset, self::MAX_URLS, $db),

@@ -330,6 +330,7 @@ final class VisionComplianceTest extends TestCase
                 'static_pages' => AP_Options::MODULE_STATIC_PAGES,
                 'blog' => AP_Options::MODULE_BLOG,
                 'forum' => AP_Options::MODULE_FORUM,
+                'articles' => AP_Options::MODULE_ARTICLES,
             ],
             AP_Options::moduleOptionMap()
         );
@@ -338,22 +339,26 @@ final class VisionComplianceTest extends TestCase
         $this->assertTrue(AP_Options::isModuleEnabled('static_pages', $this->db));
         $this->assertTrue(AP_Options::isModuleEnabled('blog', $this->db));
         $this->assertTrue(AP_Options::isModuleEnabled('forum', $this->db));
+        $this->assertTrue(AP_Options::isModuleEnabled('articles', $this->db));
 
         // Any combination with at least one on is allowed.
         $this->assertTrue(AP_Options::updateModules([
             'static_pages' => false,
             'blog' => true,
             'forum' => false,
+            'articles' => false,
         ], $this->db));
         $this->assertFalse(AP_Options::isModuleEnabled('static_pages', $this->db));
         $this->assertTrue(AP_Options::isModuleEnabled('blog', $this->db));
         $this->assertFalse(AP_Options::isModuleEnabled('forum', $this->db));
+        $this->assertFalse(AP_Options::isModuleEnabled('articles', $this->db));
 
         // All off is rejected (architecture invariant).
         $this->assertFalse(AP_Options::updateModules([
             'static_pages' => false,
             'blog' => false,
             'forum' => false,
+            'articles' => false,
         ], $this->db));
         $this->assertTrue(AP_Options::isModuleEnabled('blog', $this->db));
     }

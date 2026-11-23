@@ -11,6 +11,9 @@ declare(strict_types=1);
 require __DIR__ . '/admin-bootstrap.php';
 
 $postType = AP_Admin::resolvePostType((string) ($_REQUEST['post_type'] ?? 'post'), 'post');
+if ($postType === 'article' && class_exists('AP_Options', false) && !AP_Options::isModuleEnabled('articles')) {
+    AP_Admin::denyAccess('The Articles module is disabled. Enable it under Settings → Modules.');
+}
 AP_Admin::requireCapability(AP_Admin::editCapabilityForPostType($postType));
 $userId = ap_get_current_user_id();
 

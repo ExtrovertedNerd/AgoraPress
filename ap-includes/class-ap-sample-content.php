@@ -508,6 +508,7 @@ TXT;
             'static_pages' => 'ap_module_static_pages',
             'blog' => 'ap_module_blog',
             'forum' => 'ap_module_forum',
+            'articles' => 'ap_module_articles',
         ];
         $option = $map[$module] ?? '';
         if ($option === '') {

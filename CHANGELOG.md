@@ -16,6 +16,13 @@ Older releases (**0.3.11-beta** through **0.3.9-beta**, and **0.3.8-beta** throu
   stay non-dated even when blog permalinks use the date. Reading layout adds a table of contents
   with section anchors, a last-updated date, revision notes, series previous/next links, and
   topic assignment. ACP: Articles and Article Topics under Content.
+- Articles is a core module (Settings > Modules), default on when the option is missing; new
+  installs seed `ap_module_articles` to `1`. Articles counts toward the at-least-one-module
+  rule. When off, article rewrite rules, public queries, Templates, ACP Articles / Article
+  Topics / Article Settings, sitemap, and REST module exposure are hidden. Settings > Articles
+  holds URL base slug, archive size, TOC, public display, and the default comment setting for
+  new articles. The Discussion "Default article settings" legend remains the blog-post comment
+  default (it does not belong to the Articles module).
 
 ### Changed
 

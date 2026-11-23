@@ -629,6 +629,7 @@ PHP;
             'ap_module_static_pages' => '1',
             'ap_module_blog' => '1',
             'ap_module_forum' => '1',
+            'ap_module_articles' => '1',
             'WPLANG' => '',
             'timezone_string' => 'UTC',
             'date_format' => 'Y-m-d',

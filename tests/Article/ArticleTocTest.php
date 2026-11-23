@@ -51,15 +51,17 @@ final class ArticleTocTest extends TestCase
         $this->assertStringContainsString('<h2 id="keep">Kept</h2>', $out);
         $this->assertSame('<p>No headings</p>', AP_Article_Toc::addAnchors('<p>No headings</p>'));
 
-        $processed = AP_Article_Toc::process($html);
-        $this->assertSame($out, $processed['content']);
+        $html3 = '<h2>Intro</h2><p>Hi</p><h2 id="keep">Kept</h2><h3>More</h3>';
+        $out3 = AP_Article_Toc::addAnchors($html3);
+        $processed = AP_Article_Toc::process($html3);
+        $this->assertSame($out3, $processed['content']);
         $this->assertNotSame('', $processed['toc']);
         $this->assertStringContainsString('class="ap-article-toc"', $processed['toc']);
         $this->assertStringContainsString('aria-label="Table of contents"', $processed['toc']);
         $this->assertStringContainsString('href="#intro"', $processed['toc']);
         $this->assertStringContainsString('href="#keep"', $processed['toc']);
         $this->assertStringContainsString('ap-article-toc__item--h2', $processed['toc']);
-        $this->assertCount(2, $processed['headings']);
+        $this->assertCount(3, $processed['headings']);
         $this->assertSame('', AP_Article_Toc::tocHtml('<p>None</p>'));
     }
 

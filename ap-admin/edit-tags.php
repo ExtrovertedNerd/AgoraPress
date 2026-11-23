@@ -18,6 +18,9 @@ AP_Admin::requireCapability('manage_categories');
 AP_Admin::consumeQueryNotice();
 
 $taxonomy = AP_Admin_Terms::resolveTaxonomy((string) ($_REQUEST['taxonomy'] ?? 'category'));
+if ($taxonomy === 'article_topic' && class_exists('AP_Options', false) && !AP_Options::isModuleEnabled('articles')) {
+    AP_Admin::denyAccess('The Articles module is disabled. Enable it under Settings → Modules.');
+}
 $userId = ap_get_current_user_id();
 $db = ap_db();
 AP_Taxonomy::ensureBuiltins();

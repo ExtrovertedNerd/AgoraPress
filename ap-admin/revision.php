@@ -26,6 +26,9 @@ if ($parent === null || $parent->post_type === 'revision') {
 }
 
 $postType = AP_Admin::resolvePostType($parent->post_type, $parent->post_type);
+if ($postType === 'article' && class_exists('AP_Options', false) && !AP_Options::isModuleEnabled('articles')) {
+    AP_Admin::denyAccess('The Articles module is disabled. Enable it under Settings → Modules.');
+}
 AP_Admin::requireCapability(
     AP_Admin::editMetaCapForPostType($postType),
     null,

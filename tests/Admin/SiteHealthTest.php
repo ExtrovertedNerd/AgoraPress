@@ -272,6 +272,7 @@ final class SiteHealthTest extends TestCase
         AP_Options::update(AP_Options::MODULE_BLOG, '0', $this->db);
         AP_Options::update(AP_Options::MODULE_STATIC_PAGES, '0', $this->db);
         AP_Options::update(AP_Options::MODULE_FORUM, '0', $this->db);
+        AP_Options::update(AP_Options::MODULE_ARTICLES, '0', $this->db);
 
         $checks = AP_Site_Health::getChecks($this->db, $this->root . '/');
         $modules = null;

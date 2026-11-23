@@ -804,14 +804,17 @@ class AP_Site_Health
         $blog = true;
         $pages = true;
         $forum = true;
+        $articles = true;
         if (class_exists('AP_Options', false) && method_exists('AP_Options', 'isModuleEnabled')) {
             $blog = AP_Options::isModuleEnabled('blog', $db);
             $pages = AP_Options::isModuleEnabled('static_pages', $db);
             $forum = AP_Options::isModuleEnabled('forum', $db);
+            $articles = AP_Options::isModuleEnabled('articles', $db);
         } elseif (function_exists('ap_get_option')) {
             $blog = (string) ap_get_option('ap_module_blog', '1', $db) !== '0';
             $pages = (string) ap_get_option('ap_module_static_pages', '1', $db) !== '0';
             $forum = (string) ap_get_option('ap_module_forum', '1', $db) !== '0';
+            $articles = (string) ap_get_option('ap_module_articles', '1', $db) !== '0';
         }
 
         $enabled = [];
@@ -823,6 +826,9 @@ class AP_Site_Health
         }
         if ($forum) {
             $enabled[] = 'Forum';
+        }
+        if ($articles) {
+            $enabled[] = 'Articles';
         }
 
         if ($enabled === []) {
@@ -1393,7 +1399,7 @@ class AP_Site_Health
     private static function infoModules(?AP_DB $db): array
     {
         $fields = [];
-        foreach (['blog' => 'Blog', 'static_pages' => 'Static Pages', 'forum' => 'Forum'] as $key => $label) {
+        foreach (['blog' => 'Blog', 'static_pages' => 'Static Pages', 'forum' => 'Forum', 'articles' => 'Articles'] as $key => $label) {
             $on = true;
             if (class_exists('AP_Options', false) && method_exists('AP_Options', 'isModuleEnabled')) {
                 $on = AP_Options::isModuleEnabled($key, $db);

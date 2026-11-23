@@ -693,7 +693,7 @@ class AP_Settings
         ]);
 
         // --- Modules ---
-        foreach (['ap_module_static_pages', 'ap_module_blog', 'ap_module_forum'] as $mod) {
+        foreach (['ap_module_static_pages', 'ap_module_blog', 'ap_module_forum', 'ap_module_articles'] as $mod) {
             self::registerSetting('modules', $mod, [
                 'type' => 'boolean',
                 'default' => '1',
