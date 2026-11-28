@@ -61,6 +61,11 @@ final class ExtHttpTest extends TestCase
             'https://raw.githubusercontent.com/ExtrovertedNerd/AgoraPress-Extensions/master/x.zip?x=1',
             'https://raw.githubusercontent.com/ExtrovertedNerd/AgoraPress-Extensions/master/x.zip#frag',
             "https://raw.githubusercontent.com/ExtrovertedNerd/AgoraPress-Extensions/master/x\n.zip",
+            'https://xraw.githubusercontent.com/ExtrovertedNerd/AgoraPress-Extensions/master/x.zip',
+            'https://raw.githubusercontent.com./ExtrovertedNerd/AgoraPress-Extensions/master/x.zip',
+            'https://RAW.githubusercontent.com.evil.example/ExtrovertedNerd/AgoraPress-Extensions/master/x.zip',
+            'https://objects.githubusercontent.com/ExtrovertedNerd/AgoraPress-Extensions/master/x.zip',
+            'http://raw.githubusercontent.com/ExtrovertedNerd/AgoraPress-Extensions/master/x.zip',
             'file:///etc/passwd',
             '',
         ] as $url) {
@@ -124,6 +129,9 @@ final class ExtHttpTest extends TestCase
         $url = AP_Ext_Http::CATALOG_URL;
         $this->assertSame('http_404', AP_Ext_Http::get($url, 100, $make(404, 'nope', ''))['error']);
         $this->assertSame('http_500', AP_Ext_Http::get($url, 100, $make(500, '', ''))['error']);
+        $this->assertSame('http_206', AP_Ext_Http::get($url, 100, $make(206, 'part', ''))['error'], 'only 200 is success');
+        $this->assertSame('http_204', AP_Ext_Http::get($url, 100, $make(204, '', ''))['error']);
+        $this->assertSame('http_301', AP_Ext_Http::get($url, 100, $make(301, '', ''))['error']);
         $this->assertSame('network', AP_Ext_Http::get($url, 100, $make(0, '', 'timed out'))['error']);
         $big = AP_Ext_Http::get($url, 10, $make(200, str_repeat('a', 11), ''));
         $this->assertFalse($big['ok']);

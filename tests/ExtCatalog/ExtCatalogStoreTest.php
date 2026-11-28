@@ -103,6 +103,9 @@ final class ExtCatalogStoreTest extends TestCase
         $this->assertCount(5, $r['plugins']);
         $this->assertSame([], $r['themes']);
         $this->assertSame(2, $this->calls, 'catalog and signature');
+        $this->assertArrayHasKey('too_old', $r);
+        $this->assertFalse($r['too_old']);
+        $this->assertSame('', $r['error']);
 
         $stored = $this->cached();
         $this->assertIsArray($stored, 'AP_Options stores the array as JSON and decodes it on read');
@@ -148,6 +151,8 @@ final class ExtCatalogStoreTest extends TestCase
         $this->assertTrue($r['from_cache']);
         $this->assertSame(1000, $r['fetched_at']);
         $this->assertCount(5, $r['plugins']);
+        $this->assertSame('network', $r['error'], 'a stale result keeps the real reason');
+        $this->assertFalse($r['too_old']);
     }
 
     public function testNetworkFailureWithNoCacheIsAnError(): void
@@ -173,6 +178,7 @@ final class ExtCatalogStoreTest extends TestCase
         $this->assertTrue($warm['ok']);
         $this->assertTrue($warm['stale']);
         $this->assertSame(2000, $warm['fetched_at']);
+        $this->assertSame('bad_signature', $warm['error'], 'the stale result says why the new catalog was refused');
         $this->assertSame($before, $this->cached(), 'old cache untouched');
     }
 
@@ -189,7 +195,7 @@ final class ExtCatalogStoreTest extends TestCase
         $this->assertFalse($offline['ok'], 'a tampered cache row is never served');
         $this->assertSame('network', $offline['error']);
 
-        $online = AP_Ext_Catalog_Store::load($this->db, false, $this->serving(), 5001);
+        $online = AP_Ext_Catalog_Store::load($this->db, false, $this->serving(), 5001 + 1000);
         $this->assertTrue($online['ok'], $online['error']);
         $this->assertFalse($online['from_cache']);
         $stored = $this->cached();

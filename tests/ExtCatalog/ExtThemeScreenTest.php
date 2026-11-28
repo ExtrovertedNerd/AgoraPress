@@ -47,6 +47,7 @@ final class ExtThemeScreenTest extends TestCase
         $this->assertStringContainsString("AP_Ext_Browse::rows(\$load['themes'], AP_Ext_Browse::installedThemes(", $src);
         $this->assertStringContainsString("AP_Admin::redirect(AP_Admin::url('theme-install.php', ", $src);
         $this->assertStringContainsString('AP_Admin_Ext_Action::successNotice($_GET)', $src);
+        $this->assertStringContainsString("['only_type' => 'theme']", $src, 'the screen pins its own type');
         $this->assertStringContainsString('AP_Admin_Ext_Browse::statusNotice(', $src);
         $this->assertStringContainsString("AP_Admin_Ext_Browse::render('theme'", $src);
         $this->assertStringContainsString("\$ap_admin_title = 'Add Themes';", $src);

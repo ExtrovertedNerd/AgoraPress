@@ -136,4 +136,27 @@ final class AdminExtUpdateActionTest extends TestCase
         $this->assertSame($before, $this->mainFile());
         $this->assertNotSame([], $entry);
     }
+
+    public function testStaleCatalogRefusesAnUpdateWithAFixedNotice(): void
+    {
+        $this->writePlugin('ap-buttons', '0.0.9');
+        $this->catalog['too_old'] = true;
+        $r = $this->act($this->post(), $this->adminId);
+        $this->assertSame('failed', $r['status']);
+        $this->assertStringContainsString('too old', $r['notice']);
+        $this->assertSame(0, $this->httpCalls);
+        $this->assertStringContainsString('0.0.9', $this->mainFile());
+    }
+
+    public function testThemeUpdatesAreNotAnAction(): void
+    {
+        $post = $this->post();
+        $post['ext_type'] = 'theme';
+        $post['_ap_nonce'] = AP_Nonce::create('ext-update_theme_ap-buttons', $this->adminId);
+        $r = $this->act($post, $this->adminId);
+        $this->assertSame('bad_request', $r['status']);
+        $this->assertSame(0, $this->httpCalls);
+
+        $this->assertSame('', AP_Admin_Ext_Action::successNotice(['message' => 'ext_updated', 'ext_type' => 'theme', 'ext_name' => 'Cedar', 'ext_version' => '1.1.0']));
+    }
 }

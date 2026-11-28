@@ -66,11 +66,6 @@ final class ExtThemeInstallTest extends TestCase
         return (string) file_get_contents($this->themesRoot . '/test-theme/style.css');
     }
 
-    private function noBackups(): bool
-    {
-        return glob($this->themesRoot . '/.ap-ext-backup-*') === [];
-    }
-
     public function testVerifiedThemeIsInstalledAndNotActivated(): void
     {
         $r = AP_Ext_Installer::install('theme', 'test-theme', $this->catalog('1.0.0'), $this->transport('1.0.0'), $this->opts());
@@ -104,40 +99,102 @@ final class ExtThemeInstallTest extends TestCase
         $this->assertDirectoryDoesNotExist($this->themesRoot . '/test-theme');
     }
 
-    public function testNewerVersionUpdatesAndTheOldFolderIsKeptAsAHiddenBackup(): void
+    public function testThemeUpdatesAreNotSupportedYet(): void
     {
         $this->writeTheme('test-theme', '1.0.0');
         $r = AP_Ext_Installer::update('theme', 'test-theme', $this->catalog('1.1.0'), $this->transport('1.1.0'), $this->opts());
-        $this->assertTrue($r['ok'], $r['code']);
-        $this->assertSame('updated', $r['code']);
-        $this->assertSame('1.1.0', $r['version']);
-        $this->assertSame('1.0.0', $r['previous_version']);
-        $this->assertStringContainsString('1.1.0', $this->style());
-        $this->assertNotSame('', $r['backup_path']);
-        $this->assertDirectoryExists($r['backup_path']);
-        $this->assertStringStartsWith($this->themesRoot . '/.ap-ext-backup-test-theme-', $r['backup_path']);
-        $this->assertStringContainsString('1.0.0', (string) file_get_contents($r['backup_path'] . '/style.css'));
-        $this->assertCount(1, AP_Theme::listThemes());
+        $this->assertFalse($r['ok']);
+        $this->assertSame('unsupported_type', $r['code']);
+        $this->assertSame(0, $this->httpCalls);
+        $this->assertStringContainsString('1.0.0', $this->style());
     }
 
-    public function testUpdateRefusalsAndFailedVerificationLeaveTheThemeAlone(): void
+    public function testReservedThemeNameIsRefusedBeforeAnyDownload(): void
     {
-        $none = AP_Ext_Installer::update('theme', 'test-theme', $this->catalog('1.1.0'), $this->transport('1.1.0'), $this->opts());
-        $this->assertSame('not_installed', $none['code']);
-
-        $this->writeTheme('test-theme', '1.1.0');
-        $same = AP_Ext_Installer::update('theme', 'test-theme', $this->catalog('1.1.0'), $this->transport('1.1.0'), $this->opts());
-        $this->assertSame('not_newer', $same['code']);
+        $catalog = $this->catalog('1.0.0');
+        $catalog['themes'][0]['slug'] = 'agora';
+        $r = AP_Ext_Installer::install('theme', 'agora', $catalog, $this->transport('1.0.0'), $this->opts());
+        $this->assertSame('protected_slug', $r['code']);
         $this->assertSame(0, $this->httpCalls);
-        $this->rrmdir($this->themesRoot . '/test-theme');
+    }
 
-        $this->writeTheme('test-theme', '1.0.0');
-        $before = $this->style();
-        $bad = AP_Ext_Installer::update('theme', 'test-theme', $this->catalog('1.1.0'), $this->transport('1.1.0', '1.0.0'), $this->opts());
-        $this->assertFalse($bad['ok']);
-        $this->assertContains($bad['code'], ['size_mismatch', 'sha256_mismatch']);
-        $this->assertSame($before, $this->style());
-        $this->assertTrue($this->noBackups());
+    public function testMixedCaseThemeFolderCountsAsInstalled(): void
+    {
+        $this->writeTheme('Test-Theme', '1.0.0');
+        $r = AP_Ext_Installer::install('theme', 'test-theme', $this->catalog('1.0.0'), $this->transport('1.0.0'), $this->opts());
+        $this->assertSame('already_installed', $r['code']);
+        $this->assertSame(0, $this->httpCalls);
+        $this->assertSame(['Test-Theme'], array_values(array_diff(scandir($this->themesRoot) ?: [], ['.', '..'])));
+    }
+
+    public function testZipChangedAfterDownloadIsRefused(): void
+    {
+        $other = $this->fx . '/test-theme-1.1.0.zip.bin';
+        $swap = static function (string $path) use ($other): void {
+            file_put_contents($path, (string) file_get_contents($other));
+        };
+        $r = AP_Ext_Installer::install('theme', 'test-theme', $this->catalog('1.0.0'), $this->transport('1.0.0'), $this->opts(['after_download' => $swap]));
+        $this->assertFalse($r['ok']);
+        $this->assertSame('sha256_mismatch', $r['code']);
+        $this->assertDirectoryDoesNotExist($this->themesRoot . '/test-theme');
         $this->assertSame([], array_values(array_diff(scandir($this->work . '/tmp') ?: [], ['.', '..'])));
+    }
+
+    public function testStaleCatalogRefusesAThemeInstall(): void
+    {
+        $catalog = $this->catalog('1.0.0');
+        $catalog['too_old'] = true;
+        $r = AP_Ext_Installer::install('theme', 'test-theme', $catalog, $this->transport('1.0.0'), $this->opts());
+        $this->assertSame('catalog_too_old', $r['code']);
+        $this->assertSame(0, $this->httpCalls);
+    }
+
+    /**
+     * @return array{0: array<string, mixed>, 1: callable, 2: array<string, mixed>}
+     */
+    private function runtimeTheme(string $zipBytes): array
+    {
+        $signer = $this->newSigner();
+        $rel = $this->runtimeRelease('theme', 'rt-theme', '1.0.0', $zipBytes, $signer);
+        $catalog = ['ok' => true, 'plugins' => [], 'themes' => [$rel['entry']]];
+
+        return [$catalog, $this->serveBytes($rel['files']), $this->opts(['pub_key' => $signer['pub']])];
+    }
+
+    public function testRuntimeSignedValidThemeInstalls(): void
+    {
+        $zip = $this->makeZip([
+            'rt-theme/style.css' => "/*\nTheme Name: Rt Theme\nVersion: 1.0.0\n*/\n",
+            'rt-theme/index.php' => "<?php\n",
+        ]);
+        [$catalog, $transport, $opts] = $this->runtimeTheme($zip);
+        $r = AP_Ext_Installer::install('theme', 'rt-theme', $catalog, $transport, $opts);
+        $this->assertTrue($r['ok'], $r['code']);
+        $this->assertFileExists($this->themesRoot . '/rt-theme/style.css');
+    }
+
+    public function testSignedButInvalidThemeLeavesNothingBehind(): void
+    {
+        $zip = $this->makeZip(['rt-theme/readme.txt' => 'no style.css and no index.php here']);
+        [$catalog, $transport, $opts] = $this->runtimeTheme($zip);
+        $r = AP_Ext_Installer::install('theme', 'rt-theme', $catalog, $transport, $opts);
+        $this->assertFalse($r['ok']);
+        $this->assertSame('install_theme_failed', $r['code']);
+        $this->assertDirectoryDoesNotExist($this->themesRoot . '/rt-theme');
+        $this->assertSame([], array_values(array_diff(scandir($this->themesRoot) ?: [], ['.', '..'])), 'no half-installed or backup folder');
+        $this->assertSame([], array_values(array_diff(scandir($this->work . '/tmp') ?: [], ['.', '..'])));
+    }
+
+    public function testSignedThemeWithASymlinkEntryIsRefused(): void
+    {
+        $zip = $this->makeZip(
+            ['rt-theme/style.css' => "/*\nTheme Name: Rt Theme\nVersion: 1.0.0\n*/\n", 'rt-theme/index.php' => "<?php\n"],
+            ['rt-theme/link' => '/etc/passwd']
+        );
+        [$catalog, $transport, $opts] = $this->runtimeTheme($zip);
+        $r = AP_Ext_Installer::install('theme', 'rt-theme', $catalog, $transport, $opts);
+        $this->assertFalse($r['ok']);
+        $this->assertSame('install_theme_failed', $r['code']);
+        $this->assertDirectoryDoesNotExist($this->themesRoot . '/rt-theme');
     }
 }

@@ -97,6 +97,9 @@ final class MinisignParseTest extends TestCase
         $badLen = $good;
         $badLen[1] = base64_encode('ED' . str_repeat('a', 30));
         $this->assertNull(AP_Minisign::parseSignature(implode("\n", $badLen)), 'signature line wrong length');
+        $noUntrusted = $good;
+        $noUntrusted[0] = 'this is not an untrusted comment line';
+        $this->assertNull(AP_Minisign::parseSignature(implode("\n", $noUntrusted)), 'first line must be an untrusted comment');
         $noTrusted = $good;
         $noTrusted[2] = 'not a trusted comment line';
         $this->assertNull(AP_Minisign::parseSignature(implode("\n", $noTrusted)));

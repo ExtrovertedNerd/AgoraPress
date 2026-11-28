@@ -30,5 +30,6 @@ final class ExtPluginActionWiringTest extends TestCase
         $this->assertStringContainsString('AP_Admin_Ext_Action::successNotice($_GET)', $src);
         $this->assertStringContainsString("\$_SERVER['REQUEST_METHOD']", $src);
         $this->assertStringContainsString("AP_Admin::addNotice(", $src);
+        $this->assertStringContainsString("['only_type' => 'plugin']", $src, 'the screen pins its own type');
     }
 }

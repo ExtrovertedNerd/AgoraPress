@@ -79,23 +79,16 @@ final class AdminExtThemeActionTest extends TestCase
         $this->assertFileExists($this->themesRoot . '/test-theme/style.css');
     }
 
-    public function testAdministratorUpdatesATheme(): void
-    {
-        $this->writeTheme('test-theme', '1.0.0');
-        $r = $this->act($this->post('update'), $this->adminId, '1.1.0');
-        $this->assertSame('updated', $r['status']);
-        $this->assertSame(['message' => 'ext_updated', 'ext_type' => 'theme', 'ext_name' => 'Test-theme', 'ext_version' => '1.1.0'], $r['redirect_query']);
-    }
-
-    public function testThemeNoticesNameTheThemesScreenAndTheThemesFolder(): void
+    public function testThemeNoticesNameTheThemesScreen(): void
     {
         $this->assertSame(
             'Installed Cedar 1.0.0. Activate it on the Themes screen.',
             AP_Admin_Ext_Action::successNotice(['message' => 'ext_installed', 'ext_type' => 'theme', 'ext_name' => 'Cedar', 'ext_version' => '1.0.0'])
         );
         $this->assertSame(
-            'Updated Cedar to 1.1.0. The previous version was kept as a backup in the themes folder.',
-            AP_Admin_Ext_Action::successNotice(['message' => 'ext_updated', 'ext_type' => 'theme', 'ext_name' => 'Cedar', 'ext_version' => '1.1.0'])
+            '',
+            AP_Admin_Ext_Action::successNotice(['message' => 'ext_updated', 'ext_type' => 'theme', 'ext_name' => 'Cedar', 'ext_version' => '1.1.0']),
+            'theme updates are not offered yet'
         );
         $this->assertSame(
             'Installed Buttons 0.1.0. Activate it on the Installed Plugins screen.',
@@ -121,7 +114,48 @@ final class AdminExtThemeActionTest extends TestCase
         $this->writeTheme('test-theme', '1.0.0');
         $have = $this->act($this->post('install'), $this->adminId);
         $this->assertSame('That extension is already installed.', $have['notice']);
-        $same = $this->act($this->post('update'), $this->adminId, '1.0.0');
-        $this->assertSame('That extension is already up to date.', $same['notice']);
+        $update = $this->act($this->post('update'), $this->adminId, '1.1.0');
+        $this->assertSame('bad_request', $update['status'], 'there is no theme update action');
+    }
+
+    public function testThemeInstallNeedsTheThemeCapabilityNotThePluginOne(): void
+    {
+        $plugger = $this->createUser('plugger', 'subscriber');
+        \AP_Roles::addUserCap($plugger, 'install_plugins', true, $this->db);
+        \AP_Roles::flushCache();
+        $no = $this->act($this->post('install', null, $plugger), $plugger);
+        $this->assertSame('forbidden', $no['status'], 'install_plugins does not allow themes');
+        $this->assertSame(0, $this->httpCalls);
+        $this->assertDirectoryDoesNotExist($this->themesRoot . '/test-theme');
+
+        $themer = $this->createUser('themer', 'subscriber');
+        \AP_Roles::addUserCap($themer, 'install_themes', true, $this->db);
+        \AP_Roles::flushCache();
+        $yes = $this->act($this->post('install', null, $themer), $themer);
+        $this->assertSame('installed', $yes['status'], 'install_themes is enough for themes');
+        $this->assertFileExists($this->themesRoot . '/test-theme/style.css');
+    }
+
+    public function testScreenPinRefusesAPluginPostedToTheThemeScreen(): void
+    {
+        $post = $this->post('install');
+        $post['ext_type'] = 'plugin';
+        $post['_ap_nonce'] = AP_Nonce::create('ext-install_plugin_test-theme', $this->adminId);
+        $entry = $this->throwawayEntry('theme', 'test-theme', '1.0.0', 'test-theme-1.0.0.zip');
+        $r = AP_Admin_Ext_Action::handle('POST', $post, $this->adminId, $this->db, ['ok' => true, 'plugins' => [], 'themes' => [$entry]], null, ['only_type' => 'theme']);
+        $this->assertSame('bad_request', $r['status']);
+        $this->assertSame(0, $this->httpCalls);
+    }
+
+    public function testReservedThemeNameGetsAFixedNotice(): void
+    {
+        $entry = $this->throwawayEntry('theme', 'agora', '1.0.0', 'test-theme-1.0.0.zip');
+        $post = $this->post('install', 'ext-install_theme_agora');
+        $post['ext_slug'] = 'agora';
+        $r = AP_Admin_Ext_Action::handle('POST', $post, $this->adminId, $this->db, ['ok' => true, 'plugins' => [], 'themes' => [$entry]], null, ['content_dir' => $this->contentDir]);
+        $this->assertSame('failed', $r['status']);
+        $this->assertStringContainsString('reserved', $r['notice']);
+        $this->assertStringNotContainsString('protected_slug', $r['notice']);
+        $this->assertDirectoryDoesNotExist($this->themesRoot . '/agora');
     }
 }

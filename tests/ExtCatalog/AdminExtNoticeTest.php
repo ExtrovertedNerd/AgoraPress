@@ -34,9 +34,9 @@ final class AdminExtNoticeTest extends TestCase
     /**
      * @return array<string, mixed>
      */
-    private function load(bool $ok, string $error = '', bool $stale = false): array
+    private function load(bool $ok, string $error = '', bool $stale = false, bool $tooOld = false): array
     {
-        return ['ok' => $ok, 'error' => $error, 'stale' => $stale, 'from_cache' => $stale, 'fetched_at' => 1000,
+        return ['ok' => $ok, 'error' => $error, 'stale' => $stale, 'too_old' => $tooOld, 'from_cache' => $stale, 'fetched_at' => 1000,
             'generated_at' => '', 'plugins' => [], 'themes' => [], 'skipped' => 0];
     }
 
@@ -53,6 +53,28 @@ final class AdminExtNoticeTest extends TestCase
         $this->assertStringContainsString('Showing the last saved catalog.', $html);
     }
 
+    public function testStaleCatalogThatFailedASecurityCheckSaysSo(): void
+    {
+        foreach (['bad_signature', 'generated_at_mismatch', 'bad_json', 'catalog_rollback', 'wrong_signature_scope'] as $code) {
+            $html = AP_Admin_Ext_Browse::statusNotice($this->load(true, $code, true));
+            $this->assertStringContainsString('Showing the last saved catalog.', $html, $code);
+            $this->assertStringContainsString('failed a security check', $html, $code);
+            $this->assertStringNotContainsString($code, $html, $code);
+        }
+        $net = AP_Admin_Ext_Browse::statusNotice($this->load(true, 'network', true));
+        $this->assertStringContainsString('could not be reached', $net);
+        $this->assertStringNotContainsString('security check', $net);
+    }
+
+    public function testTooOldCatalogWarnsThatInstallsArePaused(): void
+    {
+        $html = AP_Admin_Ext_Browse::statusNotice($this->load(true, 'network', true, true));
+        $this->assertStringContainsString('ap-notice--warning', $html);
+        $this->assertStringContainsString('over 7 days', $html);
+        $this->assertStringContainsString('paused', $html);
+        $this->assertStringNotContainsString('network', $html);
+    }
+
     public function testEachFailureHasAPlainSentence(): void
     {
         $expect = [
@@ -65,6 +87,9 @@ final class AdminExtNoticeTest extends TestCase
             'unsupported_algorithm' => 'failed its signature check',
             'wrong_signature_scope' => 'failed its signature check',
             'bad_format' => 'failed its signature check',
+            'generated_at_mismatch' => 'failed its signature check',
+            'bad_json' => 'failed its signature check',
+            'catalog_rollback' => 'older catalog',
             'unsupported_version' => 'needs a newer AgoraPress',
             'sodium_missing' => 'PHP sodium extension',
         ];

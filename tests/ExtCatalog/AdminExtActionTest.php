@@ -183,4 +183,52 @@ final class AdminExtActionTest extends TestCase
         $this->assertSame('The download could not be fetched. Nothing was installed.', $down['notice']);
         $this->assertDirectoryDoesNotExist($this->pluginsRoot . '/ap-buttons');
     }
+
+    public function testScreenPinRefusesTheOtherType(): void
+    {
+        $post = $this->post('ap-buttons', null, 'theme');
+        $r = $this->act('POST', $post, $this->adminId, ['only_type' => 'plugin']);
+        $this->assertSame('bad_request', $r['status']);
+        $this->assertSame(AP_Admin_Ext_Action::NOTICE_BAD_REQUEST, $r['notice']);
+        $this->assertSame(0, $this->httpCalls);
+
+        $same = $this->act('POST', $this->post(), $this->adminId, ['only_type' => 'plugin']);
+        $this->assertSame('installed', $same['status']);
+    }
+
+    public function testInstallPluginsAloneDoesNotAllowThemesAndViceVersa(): void
+    {
+        $installer = $this->createUser('plugger', 'subscriber');
+        \AP_Roles::addUserCap($installer, 'install_plugins', true, $this->db);
+        \AP_Roles::flushCache();
+        $ok = $this->act('POST', $this->post('ap-buttons', $installer), $installer);
+        $this->assertSame('installed', $ok['status'], 'install_plugins is enough for plugins');
+
+        $themer = $this->createUser('themer', 'subscriber');
+        \AP_Roles::addUserCap($themer, 'install_themes', true, $this->db);
+        \AP_Roles::flushCache();
+        $no = $this->act('POST', $this->post('ap-callouts', $themer), $themer);
+        $this->assertSame('forbidden', $no['status'], 'install_themes does not allow plugins');
+        $this->assertSame(2, $this->httpCalls, 'only the first install downloaded anything');
+    }
+
+    public function testStaleCatalogAndBusyHaveFixedNotices(): void
+    {
+        $this->catalog['too_old'] = true;
+        $old = $this->act('POST', $this->post(), $this->adminId);
+        $this->assertSame('failed', $old['status']);
+        $this->assertStringContainsString('too old', $old['notice']);
+        $this->assertStringNotContainsString('catalog_too_old', $old['notice']);
+        $this->assertSame(0, $this->httpCalls);
+
+        $this->catalog['too_old'] = false;
+        $fh = fopen($this->contentDir . '/.ap-ext-lock', 'c');
+        $this->assertNotFalse($fh);
+        flock($fh, LOCK_EX | LOCK_NB);
+        $busy = $this->act('POST', $this->post(), $this->adminId);
+        flock($fh, LOCK_UN);
+        fclose($fh);
+        $this->assertSame('failed', $busy['status']);
+        $this->assertStringContainsString('Another install is running', $busy['notice']);
+    }
 }

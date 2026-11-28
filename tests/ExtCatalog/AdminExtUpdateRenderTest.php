@@ -83,12 +83,14 @@ final class AdminExtUpdateRenderTest extends TestCase
         $this->assertStringNotContainsString('Update to 2.0.0', $html);
     }
 
-    public function testThemeUpdateFormPostsToTheThemeScreen(): void
+    public function testThemeWithANewerVersionIsShownAsInstalledWithNoForm(): void
     {
         $adminId = $this->createUser('updadmin2', 'administrator');
         $html = AP_Admin_Ext_Browse::render('theme', $this->rows('theme'), $adminId, $this->db);
-        $this->assertStringContainsString('theme-install.php', $html);
-        $this->assertStringContainsString('name="ext_type" value="theme"', $html);
-        $this->assertStringContainsString('name="ap_ext_action" value="update"', $html);
+        $this->assertStringNotContainsString('value="update"', $html, 'theme updates are not offered yet');
+        $this->assertStringNotContainsString('Update available', $html);
+        $this->assertStringNotContainsString('<form', $html);
+        $this->assertStringContainsString('Installed (1.0.0)', $html);
+        $this->assertStringContainsString('Requires AgoraPress 0.9.0 or newer', $html);
     }
 }

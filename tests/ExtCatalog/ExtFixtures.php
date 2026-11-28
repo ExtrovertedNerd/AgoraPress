@@ -206,4 +206,114 @@ trait ExtFixtures
         file_put_contents($dir . '/style.css', "/*\nTheme Name: " . ucfirst($slug) . "\nVersion: " . $version . "\n*/\n");
         file_put_contents($dir . '/index.php', "<?php\n");
     }
+
+    /**
+     * A throwaway signing key made in memory for one test (never written to disk).
+     *
+     * @return array{pub: string, sign: callable(string, string): string}
+     */
+    private function newSigner(): array
+    {
+        $kp = sodium_crypto_sign_keypair();
+        $secret = sodium_crypto_sign_secretkey($kp);
+        $id = random_bytes(8);
+
+        return [
+            'pub' => base64_encode('Ed' . $id . sodium_crypto_sign_publickey($kp)),
+            'sign' => static function (string $data, string $trustedComment) use ($secret, $id): string {
+                $sig = sodium_crypto_sign_detached(sodium_crypto_generichash($data, '', 64), $secret);
+                $global = sodium_crypto_sign_detached($sig . $trustedComment, $secret);
+
+                return "untrusted comment: runtime test signature\n" . base64_encode('ED' . $id . $sig) . "\n"
+                    . 'trusted comment: ' . $trustedComment . "\n" . base64_encode($global) . "\n";
+            },
+        ];
+    }
+
+    /**
+     * A signed catalog made at run time.
+     *
+     * @param array{pub: string, sign: callable(string, string): string} $signer
+     * @param list<array<string, mixed>> $plugins
+     * @param list<array<string, mixed>> $themes
+     *
+     * @return array{json: string, sig: string}
+     */
+    private function signedCatalog(array $signer, string $generatedAt, array $plugins = [], array $themes = [], ?string $comment = null): array
+    {
+        $json = (string) json_encode(
+            ['catalog_version' => 1, 'generated_at' => $generatedAt, 'plugins' => $plugins, 'themes' => $themes],
+            JSON_UNESCAPED_SLASHES
+        );
+
+        return ['json' => $json, 'sig' => ($signer['sign'])($json, $comment ?? 'catalog.json generated_at:' . $generatedAt)];
+    }
+
+    /**
+     * Catalog entry plus the in-memory files for a zip made and signed at run time.
+     *
+     * @param array{pub: string, sign: callable(string, string): string} $signer
+     *
+     * @return array{entry: array<string, mixed>, files: array<string, string>}
+     */
+    private function runtimeRelease(string $type, string $slug, string $version, string $zipBytes, array $signer): array
+    {
+        $zipName = $slug . '-' . $version . '.zip';
+        $sha = hash('sha256', $zipBytes);
+        $sigText = ($signer['sign'])($zipBytes, $zipName . ' sha256:' . $sha . ' source:runtime');
+        $lines = explode("\n", $sigText);
+        $raw = 'https://raw.githubusercontent.com/ExtrovertedNerd/AgoraPress-Extensions/master/'
+            . $type . 's/' . $slug . '/releases/' . $zipName;
+
+        return [
+            'entry' => [
+                'slug' => $slug, 'name' => ucfirst($slug), 'version' => $version, 'description' => '',
+                'requires' => '0.4.0-beta', 'license' => 'GPL-2.0-or-later', 'type' => $type,
+                'download_url' => $raw, 'signature_url' => $raw . '.minisig', 'sha256' => $sha,
+                'size' => strlen($zipBytes), 'signature' => $lines[1],
+                'signature_trusted_comment' => substr($lines[2], strlen('trusted comment: ')),
+            ],
+            'files' => [$raw => $zipBytes, $raw . '.minisig' => $sigText],
+        ];
+    }
+
+    /**
+     * Transport that serves in-memory bodies by URL and counts calls in $this->httpCalls.
+     *
+     * @param array<string, string> $map URL => body
+     */
+    private function serveBytes(array $map): callable
+    {
+        return function (string $url, array $opts) use ($map): array {
+            $this->httpCalls++;
+
+            return isset($map[$url])
+                ? ['status' => 200, 'body' => $map[$url], 'error' => '']
+                : ['status' => 404, 'body' => '', 'error' => ''];
+        };
+    }
+
+    /**
+     * Zip bytes made at run time.
+     *
+     * @param array<string, string> $files name => contents
+     */
+    private function makeZip(array $files, array $symlinks = []): string
+    {
+        $path = $this->work . '/mk-' . bin2hex(random_bytes(4)) . '.zip';
+        $zip = new \ZipArchive();
+        $zip->open($path, \ZipArchive::CREATE);
+        foreach ($files as $name => $body) {
+            $zip->addFromString($name, $body);
+        }
+        foreach ($symlinks as $name => $target) {
+            $zip->addFromString($name, $target);
+            $zip->setExternalAttributesName($name, \ZipArchive::OPSYS_UNIX, 0120777 << 16);
+        }
+        $zip->close();
+        $bytes = (string) file_get_contents($path);
+        unlink($path);
+
+        return $bytes;
+    }
 }

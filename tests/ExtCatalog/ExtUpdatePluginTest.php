@@ -119,4 +119,16 @@ final class ExtUpdatePluginTest extends TestCase
         $this->assertDirectoryDoesNotExist($this->contentDir . '/.ap-plugin-backups');
         $this->assertSame([], array_values(array_diff(scandir($this->work . '/tmp') ?: [], ['.', '..'])));
     }
+
+    public function testStaleCatalogRefusesUpdateBeforeAnyDownload(): void
+    {
+        $this->writePlugin('ap-buttons', '0.0.9');
+        $catalog = $this->catalog;
+        $catalog['too_old'] = true;
+        $r = AP_Ext_Installer::update('plugin', 'ap-buttons', $catalog, $this->transport(), $this->opts());
+        $this->assertFalse($r['ok']);
+        $this->assertSame('catalog_too_old', $r['code']);
+        $this->assertSame(0, $this->httpCalls);
+        $this->assertStringContainsString('0.0.9', (string) file_get_contents($this->mainFile()));
+    }
 }

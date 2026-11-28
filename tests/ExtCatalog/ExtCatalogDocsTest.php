@@ -39,9 +39,21 @@ final class ExtCatalogDocsTest extends TestCase
         $section = explode("\n---\n", $section)[0];
         foreach (['plugin-install.php', 'theme-install.php', 'install_plugins', 'install_themes',
             'ExtrovertedNerd/AgoraPress-Extensions', 'minisign', 'sodium', 'ext-install_plugin_', 'ext-update_plugin_',
-            'never activates', 'Private extensions', 'ap-includes/class-ap-ext-installer.php'] as $needle) {
+            'never activates', 'Private extensions', 'ap-includes/class-ap-ext-installer.php',
+            'ext_catalog_high_water', 'generated_at', '7 days', '10 minutes'] as $needle) {
             $this->assertStringContainsString($needle, $section, 'admin.md section must mention ' . $needle);
         }
+    }
+
+    public function testAdminGuideSaysThemesAreInstallOnly(): void
+    {
+        $t = $this->doc('docs/admin.md');
+        $section = explode("\n---\n", substr($t, (int) strpos($t, "\n## Add Plugins and Add Themes\n")))[0];
+        $this->assertStringNotContainsString('ext-update_theme_', $section);
+        $this->assertStringNotContainsString('.ap-ext-backup', $section);
+        $this->assertStringContainsString('Theme updates are not offered yet', $section);
+        $notInCore = substr($t, (int) strpos($t, "\n## Not in core\n"));
+        $this->assertStringContainsString('Theme updates from the catalog', $notInCore);
     }
 
     public function testAdminGuideKeepsUnofficialListingsNotInCore(): void
@@ -82,6 +94,7 @@ final class ExtCatalogDocsTest extends TestCase
         $t = $this->doc('docs/features_and_functions.md');
         $this->assertMatchesRegularExpression('/\| `plugin-install\.php` \| [^|]*Add Plugins[^|]*\| `install_plugins` \|/', $t);
         $this->assertMatchesRegularExpression('/\| `theme-install\.php` \| [^|]*Add Themes[^|]*\| `install_themes` \|/', $t);
+        $this->assertDoesNotMatchRegularExpression('/\| `theme-install\.php` \| [^|]*update[^|]*\|/', $t, 'themes are install only');
     }
 
     public function testVisionComplianceStillRulesOutAPaidMarketplace(): void
@@ -89,6 +102,8 @@ final class ExtCatalogDocsTest extends TestCase
         $t = $this->doc('docs/vision-compliance.md');
         $this->assertStringContainsString('Official SaaS / paid marketplace | Non-goal', $t);
         $this->assertStringContainsString('Official extension catalog (free, signed)', $t);
+        $this->assertStringNotContainsString('Non-goals respected (Gutenberg, SaaS marketplace', $t);
+        $this->assertStringContainsString('Non-goals respected (Gutenberg, SaaS / paid marketplace', $t);
     }
 
     public function testChangelogUnreleasedMentionsTheStorefronts(): void
