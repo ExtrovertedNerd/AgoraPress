@@ -100,7 +100,7 @@ final class ExtCatalogStoreTest extends TestCase
         $this->assertFalse($r['from_cache']);
         $this->assertFalse($r['stale']);
         $this->assertSame(1000, $r['fetched_at']);
-        $this->assertCount(5, $r['plugins']);
+        $this->assertCount(6, $r['plugins']);
         $this->assertSame([], $r['themes']);
         $this->assertSame(2, $this->calls, 'catalog and signature');
         $this->assertArrayHasKey('too_old', $r);
@@ -150,7 +150,7 @@ final class ExtCatalogStoreTest extends TestCase
         $this->assertTrue($r['stale']);
         $this->assertTrue($r['from_cache']);
         $this->assertSame(1000, $r['fetched_at']);
-        $this->assertCount(5, $r['plugins']);
+        $this->assertCount(6, $r['plugins']);
         $this->assertSame('network', $r['error'], 'a stale result keeps the real reason');
         $this->assertFalse($r['too_old']);
     }

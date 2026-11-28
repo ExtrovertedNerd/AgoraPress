@@ -140,6 +140,21 @@ final class ExtThemeInstallTest extends TestCase
         $this->assertSame([], array_values(array_diff(scandir($this->work . '/tmp') ?: [], ['.', '..'])));
     }
 
+    public function testThemeInstallNeverOverwritesAFolderThatAppearsDuringTheDownload(): void
+    {
+        $themes = $this->themesRoot;
+        $appear = static function (string $path) use ($themes): void {
+            mkdir($themes . '/test-theme', 0755, true);
+            file_put_contents($themes . '/test-theme/keep.txt', 'mine');
+        };
+        $r = AP_Ext_Installer::install('theme', 'test-theme', $this->catalog('1.0.0'), $this->transport('1.0.0'), $this->opts(['after_download' => $appear]));
+        $this->assertFalse($r['ok']);
+        $this->assertSame('install_theme_failed', $r['code']);
+        $this->assertSame('mine', file_get_contents($themes . '/test-theme/keep.txt'));
+        $this->assertFileDoesNotExist($themes . '/test-theme/index.php', 'nothing from the zip was written');
+        $this->assertSame([], array_values(array_diff(scandir($this->work . '/tmp') ?: [], ['.', '..'])));
+    }
+
     public function testStaleCatalogRefusesAThemeInstall(): void
     {
         $catalog = $this->catalog('1.0.0');

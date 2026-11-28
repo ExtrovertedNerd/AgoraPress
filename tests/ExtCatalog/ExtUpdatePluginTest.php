@@ -108,6 +108,24 @@ final class ExtUpdatePluginTest extends TestCase
         $this->assertStringContainsString('0.0.9', (string) file_get_contents($this->mainFile()));
     }
 
+    public function testUpToDateCheckRunsInsideTheLock(): void
+    {
+        $this->writePlugin('ap-buttons', '0.1.0');
+        $fh = fopen($this->contentDir . '/.ap-ext-lock', 'c');
+        $this->assertNotFalse($fh);
+        $this->assertTrue(flock($fh, LOCK_EX | LOCK_NB));
+        try {
+            $r = AP_Ext_Installer::update('plugin', 'ap-buttons', $this->catalog, $this->transport(), $this->opts());
+        } finally {
+            flock($fh, LOCK_UN);
+            fclose($fh);
+        }
+        $this->assertSame('busy', $r['code'], 'not_newer is only decided while holding the lock');
+        $this->assertSame(0, $this->httpCalls);
+        $again = AP_Ext_Installer::update('plugin', 'ap-buttons', $this->catalog, $this->transport(), $this->opts());
+        $this->assertSame('not_newer', $again['code']);
+    }
+
     public function testFailedVerificationLeavesTheOldVersionUntouched(): void
     {
         $this->writePlugin('ap-buttons', '0.0.9');

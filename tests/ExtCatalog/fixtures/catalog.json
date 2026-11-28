@@ -1,6 +1,6 @@
 {
   "catalog_version": 1,
-  "generated_at": "2026-11-27T17:52:30Z",
+  "generated_at": "2026-11-28T23:19:27Z",
   "plugins": [
     {
       "slug": "ap-buttons",
@@ -35,6 +35,23 @@
       "signature_trusted_comment": "ap-callouts-0.1.0.zip sha256:fdc220b8fec37a3913e5694738d7bfcc29fe04243344461a86d4600a45b3b41e source:8a190992278a",
       "source_commit": "8a190992278adcfeeeee984a340df22b7436b593",
       "released": "2026-11-27"
+    },
+    {
+      "slug": "ap-gallery",
+      "name": "Gallery",
+      "version": "1.0.1",
+      "description": "Photographer-grade albums, embeds, and a fullscreen film-strip player. Uses the AgoraPress media library.",
+      "requires": "0.4.0-beta",
+      "license": "GPL-2.0-or-later",
+      "type": "plugin",
+      "download_url": "https://raw.githubusercontent.com/ExtrovertedNerd/AgoraPress-Extensions/master/plugins/ap-gallery/releases/ap-gallery-1.0.1.zip",
+      "signature_url": "https://raw.githubusercontent.com/ExtrovertedNerd/AgoraPress-Extensions/master/plugins/ap-gallery/releases/ap-gallery-1.0.1.zip.minisig",
+      "sha256": "37197dd643682117e1974aa197e58cb055f19b6be4e893dcc3ed0afc49a59c43",
+      "size": 42816,
+      "signature": "RUSLydGy04pSdqCS/uFhHQYLhZbK3ZM++uhXSazn22n4G0LRBvahuH7Zo1ADlV0Cg8OV5aTxD45GBV9JExuZW4YInPO4Lf932Qw=",
+      "signature_trusted_comment": "ap-gallery-1.0.1.zip sha256:37197dd643682117e1974aa197e58cb055f19b6be4e893dcc3ed0afc49a59c43 source:622bf68cf13e",
+      "source_commit": "622bf68cf13e8a26d073aac90fc2040adce5c523",
+      "released": "2026-11-28"
     },
     {
       "slug": "ap-llms-txt",

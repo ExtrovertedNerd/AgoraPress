@@ -48,7 +48,7 @@ final class MinisignParseTest extends TestCase
 
         $test = AP_Minisign::decodePublicKey(trim((string) file($this->fx . '/test.pub')[1]));
         $this->assertIsArray($test);
-        $this->assertSame('C02B4C01D24C3C41', $test['key_id']);
+        $this->assertSame('2AE40B804AC2595F', $test['key_id']);
     }
 
     public function testDecodePublicKeyRejectsBadInput(): void
@@ -78,7 +78,7 @@ final class MinisignParseTest extends TestCase
         $text = str_replace("\n", "\r\n", $this->sigText('catalog.json.minisig'));
         $sig = AP_Minisign::parseSignature($text);
         $this->assertIsArray($sig);
-        $this->assertSame('catalog.json generated_at:2026-11-27T17:52:30Z', $sig['trusted_comment']);
+        $this->assertSame('catalog.json generated_at:2026-11-28T23:19:27Z', $sig['trusted_comment']);
     }
 
     public function testParseSignatureReportsLegacyAlgorithmTag(): void

@@ -44,11 +44,11 @@ final class ExtCatalogParseTest extends TestCase
         $r = AP_Ext_Catalog::parse($this->text('catalog.json'), $this->text('catalog.json.minisig'));
         $this->assertTrue($r['ok'], $r['error']);
         $this->assertSame('', $r['error']);
-        $this->assertSame('2026-11-27T17:52:30Z', $r['generated_at']);
+        $this->assertSame('2026-11-28T23:19:27Z', $r['generated_at']);
         $this->assertSame(0, $r['skipped']);
         $this->assertSame([], $r['themes']);
         $this->assertSame(
-            ['ap-buttons', 'ap-callouts', 'ap-llms-txt', 'ap-recipe-card', 'ap-security-txt'],
+            ['ap-buttons', 'ap-callouts', 'ap-gallery', 'ap-llms-txt', 'ap-recipe-card', 'ap-security-txt'],
             array_column($r['plugins'], 'slug')
         );
         $buttons = $r['plugins'][0];
@@ -161,5 +161,16 @@ final class ExtCatalogParseTest extends TestCase
         $wrongFile['download_url'] = str_replace('ap-buttons-0.1.0.zip', 'other-9.9.9.zip', $good['download_url']);
         $wrongFile['signature_url'] = $wrongFile['download_url'] . '.minisig';
         $this->assertFalse(AP_Ext_Catalog::validEntry($wrongFile, 'plugin'), 'file name must be slug-version.zip');
+    }
+
+    public function testZipSizeCapIsSixteenMebibytes(): void
+    {
+        $this->assertSame(16777216, AP_Ext_Catalog::MAX_ZIP_BYTES);
+        $r = AP_Ext_Catalog::parse($this->text('catalog.json'), $this->text('catalog.json.minisig'));
+        $entry = $r['plugins'][0];
+        $entry['size'] = 16777216;
+        $this->assertTrue(AP_Ext_Catalog::validEntry($entry, 'plugin'), 'exactly the cap is allowed');
+        $entry['size'] = 16777217;
+        $this->assertFalse(AP_Ext_Catalog::validEntry($entry, 'plugin'), 'one byte over the cap is not');
     }
 }

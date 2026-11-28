@@ -59,7 +59,7 @@ final class MinisignVerifyTest extends TestCase
     {
         $r = AP_Minisign::verifyString($this->text('catalog.json'), $this->text('catalog.json.minisig'));
         $this->assertTrue($r['ok'], $r['error']);
-        $this->assertSame('catalog.json generated_at:2026-11-27T17:52:30Z', $r['trusted_comment']);
+        $this->assertSame('catalog.json generated_at:2026-11-28T23:19:27Z', $r['trusted_comment']);
     }
 
     public function testTamperedZipIsRefused(): void

@@ -174,7 +174,7 @@ final class ExtCatalogReplayTest extends TestCase
 
     public function testBuiltInFloorAppliesWithNoHighWaterMark(): void
     {
-        $this->current = $this->cat('2026-11-27T17:52:29Z', ['ap-buttons']);
+        $this->current = $this->cat('2026-11-28T23:19:26Z', ['ap-buttons']);
         $r = $this->load(1000);
         $this->assertFalse($r['ok']);
         $this->assertSame('catalog_rollback', $r['error']);

@@ -230,5 +230,11 @@ final class AdminExtActionTest extends TestCase
         fclose($fh);
         $this->assertSame('failed', $busy['status']);
         $this->assertStringContainsString('Another install is running', $busy['notice']);
+
+        $locked = $this->act('POST', $this->post(), $this->adminId, ['content_dir' => $this->work . '/no-such-folder/content']);
+        $this->assertSame('failed', $locked['status']);
+        $this->assertStringContainsString('content folder is not writable', $locked['notice']);
+        $this->assertStringNotContainsString('lock_failed', $locked['notice']);
+        $this->assertStringNotContainsString('Another install', $locked['notice']);
     }
 }

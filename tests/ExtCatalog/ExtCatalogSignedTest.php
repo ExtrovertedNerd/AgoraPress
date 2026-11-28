@@ -117,8 +117,8 @@ final class ExtCatalogSignedTest extends TestCase
 
     public function testBuiltInFloorRefusesACatalogOlderThanTheLastKnownOne(): void
     {
-        $this->assertSame('2026-11-27T17:52:30Z', AP_Ext_Catalog::MIN_GENERATED_AT);
-        $old = $this->parseWith('2026-11-27T17:52:29Z');
+        $this->assertSame('2026-11-28T23:19:27Z', AP_Ext_Catalog::MIN_GENERATED_AT);
+        $old = $this->parseWith('2026-11-28T23:19:26Z');
         $this->assertFalse($old['ok']);
         $this->assertSame('catalog_rollback', $old['error']);
         $same = $this->parseWith(AP_Ext_Catalog::MIN_GENERATED_AT);

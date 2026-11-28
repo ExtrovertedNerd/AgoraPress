@@ -130,4 +130,65 @@ final class ExtInstallGuardsTest extends TestCase
         $this->assertSame(0, $this->httpCalls);
         $this->assertSame(['AP-Buttons'], array_values(array_diff(scandir($this->pluginsRoot) ?: [], ['.', '..'])));
     }
+
+    private function holdLock(): mixed
+    {
+        $fh = fopen($this->contentDir . '/.ap-ext-lock', 'c');
+        $this->assertNotFalse($fh);
+        $this->assertTrue(flock($fh, LOCK_EX | LOCK_NB));
+
+        return $fh;
+    }
+
+    public function testInstalledChecksRunInsideTheLock(): void
+    {
+        $this->writePlugin('ap-buttons', '0.1.0');
+        $fh = $this->holdLock();
+        try {
+            $r = AP_Ext_Installer::install('plugin', 'ap-buttons', $this->catalog, $this->transport(), $this->opts());
+        } finally {
+            flock($fh, LOCK_UN);
+            fclose($fh);
+        }
+        $this->assertSame('busy', $r['code'], 'already_installed is only decided while holding the lock');
+        $this->assertSame(0, $this->httpCalls);
+
+        $after = AP_Ext_Installer::install('plugin', 'ap-buttons', $this->catalog, $this->transport(), $this->opts());
+        $this->assertSame('already_installed', $after['code']);
+    }
+
+    public function testLockFileThatCannotBeOpenedHasItsOwnCode(): void
+    {
+        $opts = $this->opts(['content_dir' => $this->work . '/no-such-folder/content']);
+        $r = AP_Ext_Installer::install('plugin', 'ap-buttons', $this->catalog, $this->transport(), $opts);
+        $this->assertFalse($r['ok']);
+        $this->assertSame('lock_failed', $r['code']);
+        $this->assertNotSame('busy', $r['code']);
+        $this->assertSame(0, $this->httpCalls);
+        $this->assertDirectoryDoesNotExist($this->pluginsRoot . '/ap-buttons');
+    }
+
+    public function testOldStagingFilesAreSweptWhenAnInstallStarts(): void
+    {
+        $dir = $this->contentDir . '/.ap-ext-staging';
+        mkdir($dir, 0700, true);
+        $old = [$dir . '/apextAbC123', $dir . '/apext-leftover'];
+        foreach ($old as $path) {
+            file_put_contents($path, 'zip');
+            touch($path, time() - 7200);
+        }
+        file_put_contents($dir . '/apextFresh1', 'zip');
+        touch($dir . '/apextFresh1', time() - 600);
+        file_put_contents($dir . '/other-old.txt', 'x');
+        touch($dir . '/other-old.txt', time() - 7200);
+
+        $opts = ['plugins_root' => $this->pluginsRoot, 'content_dir' => $this->contentDir];
+        $r = AP_Ext_Installer::install('plugin', 'ap-buttons', $this->catalog, $this->transport(), $opts);
+        $this->assertTrue($r['ok'], $r['code']);
+        foreach ($old as $path) {
+            $this->assertFileDoesNotExist($path);
+        }
+        $this->assertFileExists($dir . '/apextFresh1', 'files younger than an hour stay');
+        $this->assertFileExists($dir . '/other-old.txt', 'only apext* files are swept');
+    }
 }

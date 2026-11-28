@@ -89,6 +89,22 @@ final class ExtCatalogDocsTest extends TestCase
         $this->assertStringContainsString('catalog.json', $privacy);
     }
 
+    public function testUpdatesGuideHasTheCatalogFreshnessAndReleaseChecklist(): void
+    {
+        $t = $this->doc('docs/updates.md');
+        $start = (int) strpos($t, "\n## Official extension catalog: freshness and release checklist");
+        $this->assertGreaterThan(0, $start, 'section heading is missing');
+        $section = explode("\n## ", substr($t, $start + 4))[0];
+        $this->assertStringContainsString('7 days', $section);
+        $this->assertStringContainsString('catalog_rollback', $section);
+        $this->assertStringContainsString('AP_Ext_Catalog::MIN_GENERATED_AT', $section);
+        $this->assertStringContainsString('at every core release', $section);
+        $this->assertStringContainsString('Never revert catalog.json', $section);
+        $this->assertStringContainsString('re-sign through the release tool', $section);
+        $this->assertStringContainsString('newest catalog', $section);
+        $this->assertStringContainsString('re-signed timestamp file', $section);
+    }
+
     public function testFeatureCatalogNamesBothScreens(): void
     {
         $t = $this->doc('docs/features_and_functions.md');

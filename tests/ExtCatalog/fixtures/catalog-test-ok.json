@@ -1,6 +1,6 @@
 {
   "catalog_version": 1,
-  "generated_at": "2026-11-28T12:00:00Z",
+  "generated_at": "2026-12-01T00:00:00Z",
   "plugins": [
     {
       "slug": "ap-buttons",
@@ -33,7 +33,7 @@
       "signature_url": "https://raw.githubusercontent.com/ExtrovertedNerd/AgoraPress-Extensions/master/themes/test-theme/releases/test-theme-1.0.0.zip.minisig",
       "sha256": "34da78ec8a8b3ac547a1b9439cc83746c3f805f4af638a7d165ecd8915f42434",
       "size": 526,
-      "signature": "RURBPEzSAUwrwAOtutsf6TpKqiGv5p5LI/c5BoUOFxg03IFwEuTG0r50Ms2hyxxnP1zKov7KN4Vc5mSUKcTbFAs6ZKWYC0rSNQw=",
+      "signature": "RURfWcJKgAvkKs6uqK3kcGnph2DuN+kJ9yH/JTIYGoFveNcVxBPcsQbkrTgZCAwOobTtGjXBq7IEy4e4cvG65RitYHzOYdF88Qo=",
       "signature_trusted_comment": "test-theme-1.0.0.zip sha256:34da78ec8a8b3ac547a1b9439cc83746c3f805f4af638a7d165ecd8915f42434 source:fixture",
       "source_commit": "0000000000000000000000000000000000000000",
       "released": "2026-11-28"
