@@ -1,0 +1,24 @@
+{
+  "catalog_version": 2,
+  "generated_at": "2026-11-28T12:00:00Z",
+  "plugins": [
+    {
+      "slug": "ap-buttons",
+      "name": "Buttons",
+      "version": "0.1.0",
+      "description": "[button url=\"...\" style=\"primary|secondary|outline\" size=\"sm|md|lg\" new_tab=\"1\"] shortcode with safe URLs and rel handling.",
+      "requires": "0.4.0-beta",
+      "license": "GPL-2.0-or-later",
+      "type": "plugin",
+      "download_url": "https://raw.githubusercontent.com/ExtrovertedNerd/AgoraPress-Extensions/master/plugins/ap-buttons/releases/ap-buttons-0.1.0.zip",
+      "signature_url": "https://raw.githubusercontent.com/ExtrovertedNerd/AgoraPress-Extensions/master/plugins/ap-buttons/releases/ap-buttons-0.1.0.zip.minisig",
+      "sha256": "296456071f3de08869b46195277e25f07b11914525152ecf003e318cc56093b8",
+      "size": 18099,
+      "signature": "RUSLydGy04pSdkl2EE4LLj/lFKjoXbuV1FTtb6IjKrJLKxYrjEsUOPX05dmre3f/BOQhHJymnqZI0erJwfNyh77RblCazShGxgE=",
+      "signature_trusted_comment": "ap-buttons-0.1.0.zip sha256:296456071f3de08869b46195277e25f07b11914525152ecf003e318cc56093b8 source:2ea1ebace78d",
+      "source_commit": "2ea1ebace78de70582cfe834c75f00fd4a435e40",
+      "released": "2026-11-27"
+    }
+  ],
+  "themes": []
+}

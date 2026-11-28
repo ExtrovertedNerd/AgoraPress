@@ -1,0 +1,107 @@
+<?php
+
+/**
+ * Docs describe the Add Plugins / Add Themes screens and no longer list them as "not in core".
+ *
+ * @package AgoraPress
+ */
+
+declare(strict_types=1);
+
+namespace AgoraPress\Tests\ExtCatalog;
+
+use PHPUnit\Framework\TestCase;
+
+final class ExtCatalogDocsTest extends TestCase
+{
+    private function doc(string $name): string
+    {
+        $path = dirname(__DIR__, 2) . '/' . $name;
+        $this->assertFileExists($path);
+
+        return (string) file_get_contents($path);
+    }
+
+    public function testAdminGuideNoLongerListsTheRemoteCatalogAsNotInCore(): void
+    {
+        $t = $this->doc('docs/admin.md');
+        $this->assertStringNotContainsString('Official plugin or theme marketplace / directory', $t);
+        $this->assertStringNotContainsString('**no** official plugin or theme marketplace', $t);
+        $this->assertStringNotContainsString('**no** plugin directory, paid marketplace', $t);
+        $this->assertStringContainsString('paid marketplace', $t, 'the paid marketplace stays a non-goal');
+    }
+
+    public function testAdminGuideHasTheStorefrontSection(): void
+    {
+        $t = $this->doc('docs/admin.md');
+        $this->assertStringContainsString("\n## Add Plugins and Add Themes\n", $t);
+        $section = substr($t, (int) strpos($t, "\n## Add Plugins and Add Themes\n"));
+        $section = explode("\n---\n", $section)[0];
+        foreach (['plugin-install.php', 'theme-install.php', 'install_plugins', 'install_themes',
+            'ExtrovertedNerd/AgoraPress-Extensions', 'minisign', 'sodium', 'ext-install_plugin_', 'ext-update_plugin_',
+            'never activates', 'Private extensions', 'ap-includes/class-ap-ext-installer.php'] as $needle) {
+            $this->assertStringContainsString($needle, $section, 'admin.md section must mention ' . $needle);
+        }
+    }
+
+    public function testAdminGuideKeepsUnofficialListingsNotInCore(): void
+    {
+        $t = $this->doc('docs/admin.md');
+        $notInCore = substr($t, (int) strpos($t, "\n## Not in core\n"));
+        $this->assertStringContainsString('Third-party or paid listings', $notInCore);
+        $this->assertStringContainsString('Auto-update of plugins or themes', $notInCore);
+    }
+
+    public function testPluginsGuidePointsAtAddPlugins(): void
+    {
+        $plugins = $this->doc('docs/plugins.md');
+        $this->assertStringNotContainsString('**no** plugin directory', $plugins);
+        $this->assertStringContainsString('Add Plugins', $plugins);
+        $this->assertStringContainsString('admin.md#add-plugins-and-add-themes', $plugins);
+    }
+
+    public function testThemesGuidePointsAtAddThemes(): void
+    {
+        $themes = $this->doc('docs/themes.md');
+        $this->assertStringContainsString('Add Themes', $themes);
+        $this->assertStringContainsString('theme-install.php', $themes);
+        $this->assertStringContainsString('admin.md#add-plugins-and-add-themes', $themes);
+    }
+
+    public function testUpdatesGuideListsTheCatalogRequestInThePrivacyTable(): void
+    {
+        $t = $this->doc('docs/updates.md');
+        $privacy = explode("\n## Public `version.json`", substr($t, (int) strpos($t, "\n## Privacy (no site identity)")))[0];
+        $this->assertStringContainsString('AgoraPress/{AP_VERSION} (ExtCatalog; no-site-id)', $privacy);
+        $this->assertStringContainsString('raw.githubusercontent.com', $privacy);
+        $this->assertStringContainsString('catalog.json', $privacy);
+    }
+
+    public function testFeatureCatalogNamesBothScreens(): void
+    {
+        $t = $this->doc('docs/features_and_functions.md');
+        $this->assertMatchesRegularExpression('/\| `plugin-install\.php` \| [^|]*Add Plugins[^|]*\| `install_plugins` \|/', $t);
+        $this->assertMatchesRegularExpression('/\| `theme-install\.php` \| [^|]*Add Themes[^|]*\| `install_themes` \|/', $t);
+    }
+
+    public function testVisionComplianceStillRulesOutAPaidMarketplace(): void
+    {
+        $t = $this->doc('docs/vision-compliance.md');
+        $this->assertStringContainsString('Official SaaS / paid marketplace | Non-goal', $t);
+        $this->assertStringContainsString('Official extension catalog (free, signed)', $t);
+    }
+
+    public function testChangelogUnreleasedMentionsTheStorefronts(): void
+    {
+        $t = $this->doc('CHANGELOG.md');
+        $start = (int) strpos($t, '## [Unreleased]');
+        $end = (int) strpos($t, '## [0.4.0-beta]');
+        $this->assertGreaterThan($start, $end);
+        $unreleased = substr($t, $start, $end - $start);
+        $this->assertStringContainsString('Add Plugins', $unreleased);
+        $this->assertStringContainsString('Add Themes', $unreleased);
+        $this->assertStringContainsString('signature', $unreleased);
+        $this->assertSame(1, substr_count($t, '## [Unreleased]'));
+        $this->assertStringContainsString('(currently **0.4.0-beta**)', $t, 'no version bump');
+    }
+}
