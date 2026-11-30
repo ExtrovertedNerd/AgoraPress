@@ -13,6 +13,9 @@ final class AP_Ext_Catalog_Store
     public const OPTION = 'ext_catalog_cache';
     public const HIGH_WATER_OPTION = 'ext_catalog_high_water';
     public const TTL_SECONDS = 43200;
+    public const MAX_STALE_SECONDS = 604800;
+    public const BACKOFF_SECONDS = 600;
+    public const ATTEMPT_OPTION = 'ext_catalog_last_attempt';
     private const MAX_CATALOG_BYTES = 1048576;
     private const MAX_SIG_BYTES = 4096;
 
@@ -65,19 +68,55 @@ final class AP_Ext_Catalog_Store
             }
         }
 
+        if (!$force) {
+            $attempt = AP_Options::get(self::ATTEMPT_OPTION, false, $db);
+            if (is_array($attempt) && isset($attempt['at'], $attempt['error']) && is_int($attempt['at'])) {
+                if ($now >= $attempt['at'] && ($now - $attempt['at']) < self::BACKOFF_SECONDS) {
+                    return self::failOrStale(
+                        $defaultResult,
+                        $validCache ? $cacheParsed : null,
+                        $cached,
+                        $attempt['error'],
+                        $now
+                    );
+                }
+            }
+        }
+
         $catalogRes = self::doFetch(AP_Ext_Http::CATALOG_URL, self::MAX_CATALOG_BYTES, $transport);
         if (!$catalogRes['ok']) {
-            return self::failOrStale($defaultResult, $validCache ? $cacheParsed : null, $cached, $catalogRes['error']);
+            AP_Options::update(self::ATTEMPT_OPTION, ['at' => $now, 'error' => $catalogRes['error']], $db, 'no');
+            return self::failOrStale(
+                $defaultResult,
+                $validCache ? $cacheParsed : null,
+                $cached,
+                $catalogRes['error'],
+                $now
+            );
         }
 
         $sigRes = self::doFetch(AP_Ext_Http::CATALOG_SIG_URL, self::MAX_SIG_BYTES, $transport);
         if (!$sigRes['ok']) {
-            return self::failOrStale($defaultResult, $validCache ? $cacheParsed : null, $cached, $sigRes['error']);
+            AP_Options::update(self::ATTEMPT_OPTION, ['at' => $now, 'error' => $sigRes['error']], $db, 'no');
+            return self::failOrStale(
+                $defaultResult,
+                $validCache ? $cacheParsed : null,
+                $cached,
+                $sigRes['error'],
+                $now
+            );
         }
 
         $parsed = AP_Ext_Catalog::parse($catalogRes['body'], $sigRes['body'], $pubKeyB64);
         if (!$parsed['ok']) {
-            return self::failOrStale($defaultResult, $validCache ? $cacheParsed : null, $cached, $parsed['error']);
+            AP_Options::update(self::ATTEMPT_OPTION, ['at' => $now, 'error' => $parsed['error']], $db, 'no');
+            return self::failOrStale(
+                $defaultResult,
+                $validCache ? $cacheParsed : null,
+                $cached,
+                $parsed['error'],
+                $now
+            );
         }
 
         $digest = hash('sha256', $catalogRes['body']);
@@ -87,11 +126,13 @@ final class AP_Ext_Catalog_Store
         $cmp = $hasMark ? strcmp($parsed['generated_at'], $mark['generated_at']) : 1;
 
         if ($hasMark && ($cmp < 0 || ($cmp === 0 && !hash_equals($mark['sha256'], $digest)))) {
+            AP_Options::update(self::ATTEMPT_OPTION, ['at' => $now, 'error' => 'catalog_rollback'], $db, 'no');
             return self::failOrStale(
                 $defaultResult,
                 $validCache ? $cacheParsed : null,
                 $cached,
-                'catalog_rollback'
+                'catalog_rollback',
+                $now
             );
         }
 
@@ -109,6 +150,8 @@ final class AP_Ext_Catalog_Store
                 'no'
             );
         }
+
+        AP_Options::delete(self::ATTEMPT_OPTION, $db);
 
         return array_merge($defaultResult, [
             'ok' => true,
@@ -138,9 +181,16 @@ final class AP_Ext_Catalog_Store
      * @param array{ok: bool, error: string, stale: bool, too_old: bool, from_cache: bool, fetched_at: int, generated_at: string, plugins: list, themes: list, skipped: int} $default
      * @return array{ok: bool, error: string, stale: bool, too_old: bool, from_cache: bool, fetched_at: int, generated_at: string, plugins: list, themes: list, skipped: int}
      */
-    private static function failOrStale(array $default, ?array $cacheParsed, mixed $cached, string $errorCode): array
-    {
+    private static function failOrStale(
+        array $default,
+        ?array $cacheParsed,
+        mixed $cached,
+        string $errorCode,
+        int $now
+    ): array {
         if ($cacheParsed !== null && is_array($cached)) {
+            $age = $now - $cached['fetched_at'];
+            $tooOld = $age < 0 || $age > self::MAX_STALE_SECONDS;
             return array_merge($default, [
                 'generated_at' => $cacheParsed['generated_at'],
                 'plugins' => $cacheParsed['plugins'],
@@ -151,6 +201,7 @@ final class AP_Ext_Catalog_Store
                 'stale' => true,
                 'fetched_at' => $cached['fetched_at'],
                 'error' => $errorCode,
+                'too_old' => $tooOld,
             ]);
         }
 
