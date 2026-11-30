@@ -638,7 +638,30 @@ final class ChangelogTest extends TestCase
         );
     }
 
-    public function testCurrentApVersionIs040Beta(): void
+    public function test041BetaDocumentsAp095(): void
+    {
+        $this->assertMatchesRegularExpression(
+            '/(?im)^##\s+\[0\.4\.1-beta\]\s+-\s+2026-11-30\s*$/',
+            $this->changelog,
+            'Missing dated ## [0.4.1-beta] - 2026-11-30 heading'
+        );
+        $matched = preg_match(
+            '/(?ims)^##\s+\[0\.4\.1-beta\][^\n]*\n(.*?)(?=^##\s+\[|\z)/',
+            $this->changelog,
+            $m
+        );
+        $this->assertSame(1, $matched, 'Missing ## [0.4.1-beta] body');
+        $body = $m[1];
+        $this->assertMatchesRegularExpression('/(?im)^###\s+Package\s*$/', $body);
+        $this->assertMatchesRegularExpression('/(?im)^###\s+Security\s*$/', $body);
+        $lower = strtolower($body);
+        foreach (['package-release.php', 'no telemetry', 'ap-095', 'password', 'ap_postpass'] as $phrase) {
+            $this->assertStringContainsString($phrase, $lower, "[0.4.1-beta] should mention {$phrase}");
+        }
+        $this->assertTrue(str_contains($body, '**14**'), '[0.4.1-beta] should record schema 14');
+    }
+
+    public function testCurrentApVersionIs041Beta(): void
     {
         $versionPath = $this->root . '/ap-includes/version.php';
         $this->assertFileIsReadable($versionPath);
@@ -651,9 +674,9 @@ final class ChangelogTest extends TestCase
         );
         $this->assertSame(1, $matched, 'ap-includes/version.php should define AP_VERSION');
         $this->assertSame(
-            '0.4.0-beta',
+            '0.4.1-beta',
             $m[1],
-            'AP_VERSION must be 0.4.0-beta for this release'
+            'AP_VERSION must be 0.4.1-beta for this release'
         );
     }
 }
