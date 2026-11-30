@@ -101,15 +101,9 @@ final class AP_Ext_Catalog_Store
      */
     private static function doFetch(string $url, int $maxBytes, ?callable $transport): array
     {
-        $response = $transport !== null ? $transport($url, []) : AP_Ext_Http::get($url);
-        if (!isset($response['status']) || $response['status'] === 0) {
-            return ['ok' => false, 'body' => '', 'error' => 'network'];
-        }
-        if ($response['status'] === 404) {
-            return ['ok' => false, 'body' => '', 'error' => 'http_404'];
-        }
-        if (strlen($response['body']) > $maxBytes) {
-            return ['ok' => false, 'body' => '', 'error' => 'too_large'];
+        $response = AP_Ext_Http::get($url, $maxBytes, $transport);
+        if (!$response['ok']) {
+            return ['ok' => false, 'body' => '', 'error' => $response['error']];
         }
 
         return ['ok' => true, 'body' => $response['body'], 'error' => ''];
