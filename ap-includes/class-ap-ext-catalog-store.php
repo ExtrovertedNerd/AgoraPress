@@ -11,6 +11,7 @@ declare(strict_types=1);
 final class AP_Ext_Catalog_Store
 {
     public const OPTION = 'ext_catalog_cache';
+    public const HIGH_WATER_OPTION = 'ext_catalog_high_water';
     public const TTL_SECONDS = 43200;
     private const MAX_CATALOG_BYTES = 1048576;
     private const MAX_SIG_BYTES = 4096;
@@ -79,11 +80,35 @@ final class AP_Ext_Catalog_Store
             return self::failOrStale($defaultResult, $validCache ? $cacheParsed : null, $cached, $parsed['error']);
         }
 
+        $digest = hash('sha256', $catalogRes['body']);
+        $mark = AP_Options::get(self::HIGH_WATER_OPTION, false, $db);
+        $hasMark = is_array($mark) && isset($mark['generated_at'], $mark['sha256'])
+            && is_string($mark['generated_at']) && is_string($mark['sha256']);
+        $cmp = $hasMark ? strcmp($parsed['generated_at'], $mark['generated_at']) : 1;
+
+        if ($hasMark && ($cmp < 0 || ($cmp === 0 && !hash_equals($mark['sha256'], $digest)))) {
+            return self::failOrStale(
+                $defaultResult,
+                $validCache ? $cacheParsed : null,
+                $cached,
+                'catalog_rollback'
+            );
+        }
+
         AP_Options::update(self::OPTION, [
             'fetched_at' => $now,
             'body' => $catalogRes['body'],
             'minisig' => $sigRes['body'],
         ], $db, 'no');
+
+        if (!$hasMark || $cmp > 0) {
+            AP_Options::update(
+                self::HIGH_WATER_OPTION,
+                ['generated_at' => $parsed['generated_at'], 'sha256' => $digest],
+                $db,
+                'no'
+            );
+        }
 
         return array_merge($defaultResult, [
             'ok' => true,
