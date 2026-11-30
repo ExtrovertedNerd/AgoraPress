@@ -835,6 +835,7 @@ class AP_Posts_List_Table
             'post_type' => $this->postType,
             'post_status' => $statusArg,
             's' => $this->search,
+            'search_protected' => true,
             'posts_per_page' => $this->perPage,
             'paged' => $this->currentPage,
             'orderby' => $orderbyMap[$this->orderby] ?? 'date',

@@ -742,8 +742,21 @@ Media lives under `ap-content/uploads/` (optionally `YYYY/MM/`). `AP_Media`:
 Password-protected posts keep their body and excerpt out of RSS/Atom
 (`This post is password protected.` and no `content:encoded`), Open Graph /
 Twitter descriptions (site tagline, or that same generic line), search and
-archive excerpts, and sitemaps. A request that already holds the post
-password cookie can see the text. There is no JSON-LD block in core.
+archive excerpts, and sitemaps. There is no JSON-LD block in core.
+
+Since 0.4.1-beta (AP-095) the single view of a post, page or article shows
+a password form instead of the body (`ap_the_content()`,
+`ap_get_the_content()`, the Agora article layout and the no-theme fallback
+all check `AP_Post::passwordRequired()`). The form posts back to the front
+controller with a per-post nonce; the right password sets the `ap_postpass`
+cookie (HttpOnly, SameSite=Lax, Secure on HTTPS, 10 days). The cookie holds
+an HMAC of the password keyed by `AP_AUTH_KEY` and `AP_AUTH_SALT`, never the
+password. Comments stay hidden and closed until the post is unlocked, the
+REST API hides comments on posts the requester cannot view, front-end and
+REST search match only titles of locked posts, and locked posts are never
+page-cached. Themes can call `ap_post_password_required()` and
+`ap_get_the_password_form()` (WordPress-style `post_password_required()` and
+`get_the_password_form()` shims exist too).
 
 Nginx should not `fastcgi_pass` PHP under `uploads/` (restrict PHP to known
 entry points when you can — the example file comments that). Site Icon uses

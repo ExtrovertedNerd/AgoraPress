@@ -141,6 +141,26 @@ if (!function_exists('the_content')) {
     }
 }
 
+if (!function_exists('post_password_required')) {
+    /**
+     * @param int|AP_Post|null $post
+     */
+    function post_password_required(int|AP_Post|null $post = null): bool
+    {
+        return function_exists('ap_post_password_required') && ap_post_password_required($post);
+    }
+}
+
+if (!function_exists('get_the_password_form')) {
+    /**
+     * @param int|AP_Post|null $post
+     */
+    function get_the_password_form(int|AP_Post|null $post = null): string
+    {
+        return function_exists('ap_get_the_password_form') ? ap_get_the_password_form($post) : '';
+    }
+}
+
 if (!function_exists('get_the_excerpt')) {
     /**
      * @param int|AP_Post|null $post

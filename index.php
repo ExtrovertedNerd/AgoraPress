@@ -111,6 +111,20 @@ if (function_exists('ap_parse_request') && class_exists('AP_Rewrite', false)) {
             // Fall through to normal render with an error notice if set.
         }
     }
+    // Post password form (AP-095): POST → set unlock cookie → redirect before render.
+    if (function_exists('ap_handle_post_password_form_post') && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+        try {
+            $apPostPassRedirect = ap_handle_post_password_form_post();
+            if ($apPostPassRedirect !== '') {
+                if (!headers_sent()) {
+                    header('Location: ' . $apPostPassRedirect, true, 303);
+                }
+                exit(0);
+            }
+        } catch (Throwable) {
+            // Fall through to normal render (the post stays locked).
+        }
+    }
     // Blog comment form (POST → redirect before render).
     if (function_exists('ap_handle_comment_form_post') && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         try {
@@ -158,11 +172,15 @@ if (function_exists('ap_parse_request') && class_exists('AP_Rewrite', false)) {
                 AP_Forum_Front::applyToQuery($apMainQuery);
             }
             ap_set_query($apMainQuery);
-            // Never page-cache a preview or a non-public post (AP-011, AP-012).
+            // Never page-cache a preview, a non-public post (AP-011, AP-012)
+            // or a password-protected post (AP-095).
             $apMainPost = $apMainQuery->post;
             if (
                 class_exists('AP_Page_Cache', false)
-                && ($apMainQuery->is_preview || ($apMainPost instanceof AP_Post && $apMainPost->post_status !== 'publish'))
+                && AP_Page_Cache::mainPostIsUncacheable(
+                    $apMainPost instanceof AP_Post ? $apMainPost : null,
+                    (bool) $apMainQuery->is_preview
+                )
             ) {
                 AP_Page_Cache::skipRequest();
                 if (function_exists('ap_nocache_headers')) {

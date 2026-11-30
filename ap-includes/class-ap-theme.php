@@ -1411,7 +1411,8 @@ class AP_Theme
                     continue;
                 }
                 $t = htmlspecialchars((string) $post->post_title, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-                $c = htmlspecialchars((string) $post->post_content, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+                $raw = AP_Post::passwordRequired($post) ? AP_Post::PASSWORD_PROTECTED_LABEL : (string) $post->post_content;
+                $c = htmlspecialchars($raw, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
                 $parts[] = '<article><h2>' . $t . '</h2><div>' . nl2br($c) . '</div></article>';
             }
             if ($parts !== []) {

@@ -92,8 +92,39 @@ function ap_the_title(string $before = '', string $after = '', AP_Post|int|null 
 function ap_get_the_content(AP_Post|int|null $post = null): string
 {
     $obj = ap_resolve_template_post($post);
+    if (!$obj instanceof AP_Post) {
+        return '';
+    }
+    // AP-095: a locked post has no public body until its password is entered.
+    if (AP_Post::passwordRequired($obj)) {
+        return '';
+    }
 
-    return $obj instanceof AP_Post ? (string) $obj->post_content : '';
+    return (string) $obj->post_content;
+}
+
+/**
+ * Whether the current (or given) post is locked behind a password for this request.
+ */
+function ap_post_password_required(AP_Post|int|null $post = null): bool
+{
+    $obj = ap_resolve_template_post($post);
+
+    return $obj instanceof AP_Post && AP_Post::passwordRequired($obj);
+}
+
+/**
+ * Password form HTML for the current (or given) post (AP-095).
+ */
+function ap_get_the_password_form(AP_Post|int|null $post = null): string
+{
+    $obj = ap_resolve_template_post($post);
+    if (!$obj instanceof AP_Post) {
+        return '';
+    }
+    $error = isset($_GET['postpass_error']) && (string) $_GET['postpass_error'] === '1';
+
+    return AP_Post::passwordForm($obj, $error);
 }
 
 /**
@@ -108,6 +139,11 @@ function ap_get_the_content(AP_Post|int|null $post = null): string
  */
 function ap_the_content(AP_Post|int|null $post = null): void
 {
+    if (ap_post_password_required($post)) {
+        echo ap_get_the_password_form($post);
+
+        return;
+    }
     $content = ap_get_the_content($post);
     if ($content === '') {
         return;
@@ -759,6 +795,10 @@ function ap_comments_template_is_applicable(?AP_DB $db = null): bool
 
     $post = $query->post instanceof AP_Post ? $query->post : ap_get_post_in_loop();
     if (!$post instanceof AP_Post) {
+        return false;
+    }
+    // AP-095: no comment list or form until the post password is entered.
+    if (AP_Post::passwordRequired($post)) {
         return false;
     }
 

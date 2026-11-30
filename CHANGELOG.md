@@ -13,6 +13,18 @@ Older releases (**0.3.11-beta** through **0.3.9-beta**, and **0.3.8-beta** throu
 
 ### Changed
 
+### Security
+
+- AP-095 (HIGH): logged-out visitors could read the full body of a password-protected post, page
+  or article on its single page, because the single view never checked the post password and core
+  had no password form. The single view (Agora `single.php`, `page.php`, `single-article.php`, the
+  no-theme fallback and the WordPress `the_content()` shim) now shows a password form instead of
+  the body. The right password sets the `ap_postpass` cookie (an HMAC keyed by the site auth salts,
+  never the password); the form carries a per-post nonce. Comments are hidden and closed until the
+  post is unlocked, REST `/comments` hides comments on posts the requester cannot view (password
+  or private), front-end and REST search no longer match the body or excerpt of a locked post, and
+  locked posts are never page-cached. No schema change.
+
 ## [0.4.0-beta] - 2026-11-23
 
 Schema **14** (unchanged); no telemetry by default.
