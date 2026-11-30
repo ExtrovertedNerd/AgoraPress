@@ -420,6 +420,12 @@ function ap_bootstrap(): void
     require_once AP_ABSPATH . 'ap-includes/class-ap-hall-of-fame.php';
     // Version checker: public version.json only (cached, admin notice, no site identity).
     require_once AP_ABSPATH . 'ap-includes/class-ap-version-check.php';
+    // Official extension catalog: signed catalog fetch, cache and browse logic (no site identity).
+    require_once AP_ABSPATH . 'ap-includes/class-ap-minisign.php';
+    require_once AP_ABSPATH . 'ap-includes/class-ap-ext-http.php';
+    require_once AP_ABSPATH . 'ap-includes/class-ap-ext-catalog.php';
+    require_once AP_ABSPATH . 'ap-includes/class-ap-ext-catalog-store.php';
+    require_once AP_ABSPATH . 'ap-includes/class-ap-ext-browse.php';
     // One-click core auto-update (download package, apply files, migrate).
     require_once AP_ABSPATH . 'ap-includes/class-ap-core-updater.php';
     // WordPress WXR (WordPress eXtended RSS) content importer.
