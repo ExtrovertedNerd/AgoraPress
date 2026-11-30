@@ -119,4 +119,56 @@ final class AP_Admin_Ext_Browse
 
         return $html;
     }
+
+    public static function statusNotice(array $load): string
+    {
+        $securityCodes = [
+            'bad_signature', 'bad_global_signature', 'key_id_mismatch',
+            'unsupported_algorithm', 'wrong_signature_scope', 'bad_format',
+            'bad_key', 'generated_at_mismatch', 'bad_json',
+        ];
+
+        if ($load['ok']) {
+            if ($load['too_old']) {
+                return '<div class="ap-notice ap-notice--warning ap-ext-notice">'
+                    . 'The catalog has not been refreshed for over 7 days. '
+                    . 'Installs and updates are paused until it can be refreshed.'
+                    . '</div>';
+            }
+
+            if (!$load['stale']) {
+                return '';
+            }
+
+            $code = (string) ($load['error'] ?? '');
+            $isSecurity = in_array($code, $securityCodes, true) || $code === 'catalog_rollback';
+            $why = $isSecurity
+                ? 'The newest catalog failed a security check and was ignored.'
+                : 'The catalog server could not be reached just now.';
+
+            return '<div class="ap-notice ap-notice--warning ap-ext-notice">'
+                . 'Showing the last saved catalog. ' . $why . '</div>';
+        }
+
+        $code = (string) ($load['error'] ?? '');
+        $reason = '';
+
+        if ($code === 'network' || $code === 'too_large' || str_starts_with($code, 'http_')) {
+            $reason = 'The catalog server could not be reached.';
+        } elseif (in_array($code, $securityCodes, true)) {
+            $reason = 'The catalog failed its signature check and was ignored.';
+        } elseif ($code === 'catalog_rollback') {
+            $reason = 'The server sent an older catalog than one already seen, so it was ignored.';
+        } elseif ($code === 'unsupported_version') {
+            $reason = 'This catalog needs a newer AgoraPress.';
+        } elseif ($code === 'sodium_missing') {
+            $reason = 'This server needs the PHP sodium extension to verify extensions.';
+        } else {
+            $reason = 'The catalog could not be verified.';
+        }
+
+        return '<div class="ap-notice ap-notice--error ap-ext-notice">'
+            . 'The extension catalog could not be loaded. '
+            . ap_esc_html($reason) . '</div>';
+    }
 }
