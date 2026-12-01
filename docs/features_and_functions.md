@@ -506,7 +506,7 @@
 | `theme-options.php` | Theme Options / Additional CSS / Agora schemes + visitor preview | `edit_theme_options` | [admin.md](admin.md#appearance) · [themes.md](themes.md#theme-options-acp) |
 | `plugins.php` | Plugins + **plugin zip installer** (`install_plugins`) | `activate_plugins` | [admin.md](admin.md#plugin-zip-installer) · [plugins.md](plugins.md#plugin-installer) |
 | `plugin-install.php` | Add Plugins (signed catalog; install never activates) | `install_plugins` | [admin.md](admin.md#add-plugins-and-add-themes) |
-| `theme-install.php` | Add Themes (signed catalog; install never activates) | `install_themes` | [admin.md](admin.md#add-plugins-and-add-themes) |
+| `theme-install.php` | Add Themes (signed catalog; install never activates; catalog update) | `install_themes` | [admin.md](admin.md#add-plugins-and-add-themes) |
 | `users.php` | Users list (pending **Activate** needs `edit_users`) | `list_users` | [admin.md](admin.md#users) |
 | `user-new.php` | Add user (reserved logins **allowed**) | `create_users` | [admin.md](admin.md#users) |
 | `user-edit.php` | Edit selected account (pending **Resend verification** / **Activate account**) | `edit_users` | [admin.md](admin.md#users) · Forum notify fieldset: [admin.md](admin.md#topic-email-notifications) |

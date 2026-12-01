@@ -51,11 +51,11 @@ final class ExtCatalogDocsTest extends TestCase
     {
         $t = $this->doc('docs/admin.md');
         $section = explode("\n---\n", substr($t, (int) strpos($t, "\n## Add Plugins and Add Themes\n")))[0];
-        $this->assertStringNotContainsString('ext-update_theme_', $section);
-        $this->assertStringNotContainsString('.ap-ext-backup', $section);
-        $this->assertStringContainsString('Theme updates are not offered yet', $section);
+        $this->assertStringContainsString('ext-update_theme_', $section);
+        $this->assertStringContainsString('.ap-theme-backups', $section);
+        $this->assertStringNotContainsString('Theme updates are not offered yet', $section);
         $notInCore = substr($t, (int) strpos($t, "\n## Not in core\n"));
-        $this->assertStringContainsString('Theme updates from the catalog', $notInCore);
+        $this->assertStringNotContainsString('Theme updates from the catalog', $notInCore);
     }
 
     public function testAdminGuideKeepsUnofficialListingsNotInCore(): void
@@ -112,7 +112,7 @@ final class ExtCatalogDocsTest extends TestCase
         $t = $this->doc('docs/features_and_functions.md');
         $this->assertMatchesRegularExpression('/\| `plugin-install\.php` \| [^|]*Add Plugins[^|]*\| `install_plugins` \|/', $t);
         $this->assertMatchesRegularExpression('/\| `theme-install\.php` \| [^|]*Add Themes[^|]*\| `install_themes` \|/', $t);
-        $this->assertDoesNotMatchRegularExpression('/\| `theme-install\.php` \| [^|]*update[^|]*\|/', $t, 'themes are install only');
+        $this->assertMatchesRegularExpression('/\| `theme-install\.php` \| [^|]*update[^|]*\|/', $t, 'catalog updates are named on Add Themes');
     }
 
     public function testVisionComplianceStillRulesOutAPaidMarketplace(): void

@@ -1,10 +1,10 @@
 <?php
 
 /**
- * Install a verified catalog plugin or theme, or update an official plugin.
+ * Install a verified catalog plugin or theme, or update an official plugin or theme.
  *
  * Download failures keep the verifier error code. Nothing is activated.
- * Theme updates are refused. A plugin update keeps the previous version as a backup.
+ * An update keeps the previous version as a backup and never switches the stylesheet.
  *
  * @package AgoraPress
  */
@@ -39,9 +39,9 @@ final class AP_Ext_Installer
     }
 
     /**
-     * Replace an installed official plugin with a newer catalog version. Never activates it.
+     * Replace an installed official plugin or theme with a newer catalog version.
      *
-     * Themes are refused with unsupported_type. install() is the theme path.
+     * Never activates it and never switches the active stylesheet.
      *
      * @param array<string, mixed> $catalog Catalog from AP_Ext_Catalog_Store::load().
      * @param array<string, mixed> $opts    plugins_root, content_dir, tmp_dir, pub_key, ap_version, after_download.
@@ -66,7 +66,7 @@ final class AP_Ext_Installer
     }
 
     /**
-     * Shared install and plugin-update path. install() passes false. update() passes true.
+     * Shared install and update path. install() passes false. update() passes true.
      *
      * @param array<string, mixed> $catalog
      * @param array<string, mixed> $opts
@@ -89,9 +89,6 @@ final class AP_Ext_Installer
         array $opts
     ): array {
         if ($type !== 'plugin' && $type !== 'theme') {
-            return self::fail($slug, 'unsupported_type');
-        }
-        if ($update && $type !== 'plugin') {
             return self::fail($slug, 'unsupported_type');
         }
 
@@ -137,6 +134,7 @@ final class AP_Ext_Installer
 
             // Installed checks stay inside the lock. A held lock returns busy
             // before not_installed, not_newer, or already_installed.
+            $diskSlug = '';
             if ($type === 'plugin') {
                 $installedVersion = self::installedPluginVersion($slug, $opts);
                 if ($update) {
@@ -152,8 +150,23 @@ final class AP_Ext_Installer
                 } elseif ($installedVersion !== null || self::pluginsRootNamesSlug($slug, $opts)) {
                     return self::fail($slug, 'already_installed');
                 }
-            } elseif (self::themesRootNamesSlug($slug)) {
-                return self::fail($slug, 'already_installed');
+            } else {
+                $found = self::installedThemeDir($slug);
+                if ($update) {
+                    if ($found === null) {
+                        return self::fail($slug, 'not_installed');
+                    }
+                    $diskSlug = $found;
+                    $installedVersion = self::installedThemeVersion($found);
+                    $catalogVersion = isset($entry['version']) && is_string($entry['version'])
+                        ? $entry['version']
+                        : '';
+                    if ($catalogVersion === '' || version_compare($catalogVersion, $installedVersion, '<=')) {
+                        return self::fail($slug, 'not_newer');
+                    }
+                } elseif ($found !== null) {
+                    return self::fail($slug, 'already_installed');
+                }
             }
 
             $fetchOpts = ['tmp_dir' => $staging];
@@ -172,7 +185,7 @@ final class AP_Ext_Installer
                     $opts['after_download']($zipPath);
                 }
                 if ($type === 'theme') {
-                    return self::installTheme($slug, $entry, $zipPath);
+                    return self::installTheme($slug, $entry, $zipPath, $update, $opts, $diskSlug);
                 }
 
                 return self::installPlugin($slug, $entry, $zipPath, $opts, $update);
@@ -307,11 +320,14 @@ final class AP_Ext_Installer
     }
 
     /**
-     * Install the verified theme zip. A changed zip is sha256_mismatch, not install_sha256_mismatch.
+     * Install or update the verified theme zip.
      *
-     * The theme installer is never asked to overwrite. Any refusal is install_theme_failed.
+     * A changed zip is sha256_mismatch, not install_sha256_mismatch. Any theme
+     * installer refusal is install_theme_failed. An update overwrites the
+     * on-disk folder and never switches the active stylesheet.
      *
      * @param array<string, mixed> $entry
+     * @param array<string, mixed> $opts
      * @return array{
      *   ok: bool,
      *   code: string,
@@ -322,15 +338,25 @@ final class AP_Ext_Installer
      *   activated: bool
      * }
      */
-    private static function installTheme(string $slug, array $entry, string $zipPath): array
-    {
+    private static function installTheme(
+        string $slug,
+        array $entry,
+        string $zipPath,
+        bool $update,
+        array $opts,
+        string $diskSlug
+    ): array {
         $expected = strtolower(is_string($entry['sha256'] ?? null) ? $entry['sha256'] : '');
         $actual = hash_file('sha256', $zipPath);
         if (!is_string($actual) || $expected === '' || !hash_equals($expected, $actual)) {
             return self::fail($slug, 'sha256_mismatch');
         }
 
-        $args = ['overwrite' => false, 'slug' => $slug];
+        $target = $update && $diskSlug !== '' ? $diskSlug : $slug;
+        $args = ['overwrite' => $update, 'slug' => $target];
+        if (isset($opts['content_dir']) && is_string($opts['content_dir'])) {
+            $args['content_dir'] = $opts['content_dir'];
+        }
         if (class_exists('AP_Theme', false)) {
             $root = AP_Theme::themesRoot();
             if ($root !== '') {
@@ -350,14 +376,16 @@ final class AP_Ext_Installer
         $installedSlug = isset($installed['slug']) && is_string($installed['slug']) && $installed['slug'] !== ''
             ? $installed['slug']
             : $slug;
+        $previous = $installed['previous_version'] ?? '';
+        $backup = $installed['backup_path'] ?? '';
 
         return [
             'ok' => true,
-            'code' => 'installed',
+            'code' => $update ? 'updated' : 'installed',
             'slug' => $installedSlug,
             'version' => $version,
-            'previous_version' => '',
-            'backup_path' => '',
+            'previous_version' => is_string($previous) ? $previous : '',
+            'backup_path' => is_string($backup) ? $backup : '',
             'activated' => false,
         ];
     }
@@ -395,29 +423,62 @@ final class AP_Ext_Installer
     }
 
     /**
-     * True when the themes root has a directory whose name matches this slug in any case.
+     * On-disk themes-root directory whose name matches this slug in any case.
      *
      * listThemes skips a folder such as Test-Theme. This scan does not.
+     * The returned name is the folder to overwrite, not a new lowercase slug.
      */
-    private static function themesRootNamesSlug(string $slug): bool
+    private static function installedThemeDir(string $slug): ?string
     {
-        if (!class_exists('AP_Theme', false)) {
-            return false;
+        if ($slug === '' || !class_exists('AP_Theme', false)) {
+            return null;
         }
-        $entries = @scandir(AP_Theme::themesRoot());
+        $root = AP_Theme::themesRoot();
+        $entries = @scandir($root);
         if (!is_array($entries)) {
-            return false;
-        }
-        foreach ($entries as $entry) {
-            if ($entry === '.' || $entry === '..') {
-                continue;
-            }
-            if (strtolower($entry) === $slug) {
-                return true;
-            }
+            return null;
         }
 
-        return false;
+        $want = strtolower($slug);
+        foreach ($entries as $entry) {
+            if ($entry === '.' || $entry === '..' || strtolower($entry) !== $want) {
+                continue;
+            }
+            $path = $root . '/' . $entry;
+            if (is_link($path) || !is_dir($path)) {
+                continue;
+            }
+
+            return $entry;
+        }
+
+        return null;
+    }
+
+    /**
+     * Version header from an installed theme folder, or '' when style.css has none.
+     */
+    private static function installedThemeVersion(string $dirName): string
+    {
+        if (
+            $dirName === ''
+            || str_contains($dirName, '/')
+            || str_contains($dirName, '\\')
+            || str_contains($dirName, "\0")
+            || !class_exists('AP_Theme', false)
+        ) {
+            return '';
+        }
+
+        $path = AP_Theme::themesRoot() . '/' . $dirName . '/style.css';
+        if (!is_file($path) || is_link($path)) {
+            return '';
+        }
+
+        $headers = AP_Theme::parseStyleCss($path);
+        $version = $headers['Version'] ?? '';
+
+        return is_string($version) ? $version : '';
     }
 
     /**

@@ -13,8 +13,9 @@ Older releases (**0.3.11-beta** through **0.3.9-beta**, and **0.3.8-beta** throu
 ### Added
 
 - Add Plugins and Add Themes install a signed catalog extension after its
-  signature check. Installing never activates the extension. Theme updates
-  from the catalog are not offered yet.
+  signature check. Installing never activates the extension.
+- Official theme updates from the signed catalog keep a restorable backup
+  and never switch the active theme.
 
 ### Changed
 

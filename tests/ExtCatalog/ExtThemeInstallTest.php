@@ -1,7 +1,9 @@
 <?php
 
 /**
- * Install and update official themes through the existing theme installer after verification.
+ * Install official themes through the existing theme installer after verification.
+ *
+ * Theme updates are covered by ExtUpdateThemeTest.
  *
  * @package AgoraPress
  */
@@ -99,14 +101,9 @@ final class ExtThemeInstallTest extends TestCase
         $this->assertDirectoryDoesNotExist($this->themesRoot . '/test-theme');
     }
 
-    public function testThemeUpdatesAreNotSupportedYet(): void
+    public function testThemeUpdatesLiveInExtUpdateThemeTest(): void
     {
-        $this->writeTheme('test-theme', '1.0.0');
-        $r = AP_Ext_Installer::update('theme', 'test-theme', $this->catalog('1.1.0'), $this->transport('1.1.0'), $this->opts());
-        $this->assertFalse($r['ok']);
-        $this->assertSame('unsupported_type', $r['code']);
-        $this->assertSame(0, $this->httpCalls);
-        $this->assertStringContainsString('1.0.0', $this->style());
+        $this->assertFileExists(__DIR__ . '/ExtUpdateThemeTest.php');
     }
 
     public function testReservedThemeNameIsRefusedBeforeAnyDownload(): void

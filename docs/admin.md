@@ -500,13 +500,12 @@ older than 7 days is too old to install from. A failed refresh waits
 
 Install posts nonce `ext-install_plugin_{slug}` or `ext-install_theme_{slug}`.
 A newer official plugin posts nonce `ext-update_plugin_{slug}`.
+A newer official theme posts nonce `ext-update_theme_{slug}`.
 `AP_Ext_Installer` (`ap-includes/class-ap-ext-installer.php`) checks the
 download hash and signature, then calls the existing plugin or theme
 installer. That install never activates the extension. Activate a plugin on
-Installed Plugins and a theme on Themes.
-
-Theme updates are not offered yet. Add Themes shows an installed theme as
-installed and does not post an update.
+Installed Plugins and a theme on Themes. A theme update never switches the
+active theme. The previous theme is kept under `.ap-theme-backups`.
 
 Private extensions are not in this catalog. Install those from the zip
 upload on Installed Plugins or Themes.
@@ -975,7 +974,6 @@ Do not tell operators these exist in `/ap-admin/`:
 
 - Gutenberg / block editor / FSE theme editor
 - A paid plugin or theme marketplace
-- Theme updates from the catalog (Add Themes is install only)
 - Third-party or paid listings (the catalog is official and free)
 - Auto-update of plugins or themes
 - Plugin or theme **file** editors

@@ -8,6 +8,15 @@
  * safely into ap-content/themes/{slug}/. Block / FSE packages are rejected by
  * default (out of scope for the Classic WP Theme Compatibility Layer).
  *
+ * Overwrite moves the installed theme into
+ * `{content}/.ap-theme-backups/{slug}/{YmdHis}{sequence}-{hex}/` before the
+ * new tree is placed. The stamp is UTC time, a per-process sequence, and 4
+ * random bytes in hex. A failed placement moves that backup back, so the
+ * previous theme is not deleted until the new tree is in place. The last
+ * {@see AP_Theme_Installer::DEFAULT_MAX_BACKUPS} stamps are kept per slug.
+ * {@see AP_Theme_Installer::restorePrevious()} puts the newest stamp back.
+ * {@see AP_Theme_Installer::latestBackup()} reads it and does not move files.
+ *
  * @package AgoraPress
  */
 
@@ -30,14 +39,56 @@ class AP_Theme_Installer
     /** Protected shipped theme slug — cannot be deleted or overwritten. */
     public const PROTECTED_SLUGS = ['agora'];
 
+    /** Number of timestamped backups kept for one theme slug. */
+    public const DEFAULT_MAX_BACKUPS = 5;
+
+    /**
+     * Hidden content-directory parent for timestamped theme backups.
+     *
+     * Each overwrite writes `{slug}/{YmdHis}{sequence}-{hex}/{slug}/` here.
+     * The sequence keeps two backups taken in the same second in creation order.
+     */
+    private const BACKUP_PARENT_NAME = '.ap-theme-backups';
+
+    /**
+     * Stamp directory names created by {@see self::createBackupStamp()}.
+     *
+     * 14-digit UTC time, a 6-digit per-process sequence, then 8 hex characters.
+     */
+    private const BACKUP_STAMP_PATTERN = '/\A[0-9]{20}-[a-f0-9]{8}\z/';
+
+    private const BACKUP_HTACCESS = <<<'HTACCESS'
+# Private theme backups. Do not serve these files.
+<IfModule mod_authz_core.c>
+    Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
+    Order deny,allow
+    Deny from all
+</IfModule>
+HTACCESS;
+
+    /**
+     * Increments for every stamp so same-second backups stay in creation order.
+     */
+    private static int $backupSequence = 0;
+
     /**
      * Install a theme from a filesystem path to a zip archive.
+     *
+     * `content_dir` is the directory that owns `.ap-theme-backups`. When it is
+     * omitted, `AP_CONTENT_DIR` is used if that constant is defined and
+     * non-empty. Otherwise the parent of the resolved `themes_root` is used.
+     * `after_backup` is a test seam: boolean true fails after the previous
+     * theme is in its backup and puts that theme back.
      *
      * @param array{
      *   overwrite?: bool,
      *   allow_block?: bool,
      *   themes_root?: string,
-     *   slug?: string
+     *   content_dir?: string,
+     *   slug?: string,
+     *   after_backup?: bool
      * } $args
      *
      * @return array{
@@ -49,6 +100,8 @@ class AP_Theme_Installer
      *   is_classic: bool,
      *   is_child: bool,
      *   overwritten: bool,
+     *   previous_version: string,
+     *   backup_path: string,
      *   errors: list<string>,
      *   warnings: list<string>
      * }
@@ -122,8 +175,10 @@ class AP_Theme_Installer
             $zipRoot = $layout['zip_root']; // '' or 'folder/'
             $suggestedSlug = $layout['slug'];
 
+            $requestedSlug = '';
             if (!empty($args['slug']) && is_string($args['slug'])) {
-                $slug = self::sanitizeSlug($args['slug']);
+                $requestedSlug = $args['slug'];
+                $slug = self::sanitizeSlug($requestedSlug);
             } else {
                 $slug = self::sanitizeSlug($suggestedSlug);
             }
@@ -201,8 +256,13 @@ class AP_Theme_Installer
                 return $result;
             }
 
-            $dest = $themesRoot . '/' . $slug;
             $overwrite = !empty($args['overwrite']);
+            // Keep a mixed-case folder such as Test-Theme. A sanitized slug would
+            // otherwise install a second directory beside the one being updated.
+            $destName = $overwrite
+                ? self::installedDirName($themesRoot, $slug, $requestedSlug)
+                : $slug;
+            $dest = $themesRoot . '/' . $destName;
             $exists = is_dir($dest);
 
             if ($exists && in_array($slug, self::PROTECTED_SLUGS, true)) {
@@ -263,31 +323,65 @@ class AP_Theme_Installer
                 return $result;
             }
 
-            // Move into themes root.
+            // Back up the installed theme before the new tree touches its directory.
+            $previousVersion = '';
+            $backupPath = '';
             if ($exists && $overwrite) {
-                if (!self::removeDir($dest)) {
+                $contentDir = isset($args['content_dir']) && is_string($args['content_dir'])
+                    ? $args['content_dir']
+                    : null;
+                $backedUp = self::backupInstalledTheme($themesRoot, $dest, $slug, $contentDir);
+                if ($backedUp['error'] !== '') {
                     self::removeDir($tmpBase);
-                    $result['errors'][] = 'Could not remove the existing theme directory for overwrite.';
+                    $result['errors'][] = $backedUp['error'];
+                    $result['headers'] = $headers;
                     $result['slug'] = $slug;
 
                     return $result;
                 }
-                $result['overwritten'] = true;
+                $previousVersion = $backedUp['previous_version'];
+                $backupPath = $backedUp['backup_path'];
+
+                if (($args['after_backup'] ?? null) === true) {
+                    return self::failOverwriteAndRestore(
+                        $result,
+                        $tmpBase,
+                        $backupPath,
+                        $dest,
+                        $slug,
+                        $headers,
+                        $previousVersion
+                    );
+                }
             }
 
-            if (!@rename($tmpTheme, $dest)) {
-                // Cross-device rename can fail; fall back to copy.
-                if (!self::copyDir($tmpTheme, $dest)) {
-                    self::removeDir($tmpBase);
-                    $result['errors'][] = 'Could not install the theme into the themes directory.';
-                    $result['slug'] = $slug;
-
-                    return $result;
+            if (!self::movePath($tmpTheme, $dest)) {
+                if ($backupPath !== '') {
+                    return self::failOverwriteAndRestore(
+                        $result,
+                        $tmpBase,
+                        $backupPath,
+                        $dest,
+                        $slug,
+                        $headers,
+                        $previousVersion
+                    );
                 }
-                self::removeDir($tmpTheme);
+                self::removeDir($tmpBase);
+                $result['errors'][] = 'Could not install the theme into the themes directory.';
+                $result['slug'] = $slug;
+
+                return $result;
             }
 
             self::removeDir($tmpBase);
+
+            if ($exists && $overwrite) {
+                $result['overwritten'] = true;
+                $result['previous_version'] = $previousVersion;
+                $result['backup_path'] = $backupPath;
+                self::pruneSlugBackups(dirname($backupPath), self::DEFAULT_MAX_BACKUPS);
+            }
 
             // Re-parse from installed path (works even when themes_root was overridden).
             $installedHeaders = $headers;
@@ -336,8 +430,10 @@ class AP_Theme_Installer
      *   overwrite?: bool,
      *   allow_block?: bool,
      *   themes_root?: string,
+     *   content_dir?: string,
      *   slug?: string,
-     *   test_mode?: bool
+     *   test_mode?: bool,
+     *   after_backup?: bool
      * } $args
      *
      * @return array{
@@ -349,6 +445,8 @@ class AP_Theme_Installer
      *   is_classic: bool,
      *   is_child: bool,
      *   overwritten: bool,
+     *   previous_version: string,
+     *   backup_path: string,
      *   errors: list<string>,
      *   warnings: list<string>
      * }
@@ -493,6 +591,125 @@ class AP_Theme_Installer
         }
 
         return ['ok' => true, 'slug' => $slug, 'errors' => []];
+    }
+
+    /**
+     * Put the newest restorable backup of one slug back into the themes directory.
+     *
+     * When that slug is already installed, those files move into a new stamp
+     * first and are put back if the restore fails. When it is not installed,
+     * the backup moves into place and no new backup is written. `themes_root`
+     * and `content_dir` match {@see self::installFromZip()}. `after_backup`
+     * boolean true fails after the installed theme is backed up and puts it back.
+     *
+     * @param array{
+     *   themes_root?: string,
+     *   content_dir?: string,
+     *   after_backup?: bool
+     * } $args
+     *
+     * @return array{
+     *   ok: bool,
+     *   slug: string,
+     *   version: string,
+     *   backup_path: string,
+     *   errors: list<string>
+     * }
+     */
+    public static function restorePrevious(string $slug, array $args = []): array
+    {
+        $result = self::emptyRestoreResult();
+        $slug = self::sanitizeSlug($slug);
+        if ($slug === '' || !self::isBackupSlug($slug)) {
+            $result['errors'][] = 'Could not determine a valid theme directory name.';
+
+            return $result;
+        }
+        $result['slug'] = $slug;
+
+        $themesRoot = self::resolveThemesRoot(
+            isset($args['themes_root']) && is_string($args['themes_root']) ? $args['themes_root'] : null
+        );
+        if ($themesRoot === '' || is_link($themesRoot) || !self::ensureDir($themesRoot)) {
+            $result['errors'][] = 'Themes directory is missing or not writable.';
+
+            return $result;
+        }
+
+        $found = self::findRestorableBackup($slug, $themesRoot, $args);
+        if ($found === null) {
+            $result['errors'][] = 'No restorable backup was found for this theme.';
+
+            return $result;
+        }
+
+        $dest = $themesRoot . '/' . $slug;
+        if (is_link($dest)) {
+            $result['errors'][] = 'Cannot restore over a symlinked theme path. Nothing was changed.';
+
+            return $result;
+        }
+
+        $displaced = '';
+        if (is_dir($dest)) {
+            $contentDir = isset($args['content_dir']) && is_string($args['content_dir'])
+                ? $args['content_dir']
+                : null;
+            $backedUp = self::backupInstalledTheme($themesRoot, $dest, $slug, $contentDir);
+            if ($backedUp['error'] !== '') {
+                $result['errors'][] = $backedUp['error'];
+
+                return $result;
+            }
+            $displaced = $backedUp['backup_path'];
+            if (($args['after_backup'] ?? null) === true) {
+                return self::abortRestore($result, $dest, $slug, $displaced, $found['payload']);
+            }
+        }
+
+        return self::finishRestore($result, $found, $dest, $slug, $displaced);
+    }
+
+    /**
+     * Newest restorable backup for one theme slug, or null when none exists.
+     *
+     * This reads `{content}/.ap-theme-backups/{slug}/` and does not move files.
+     * The newest stamp name is the one that sorts last. A stamp that is not a
+     * single safe theme directory hides older stamps. `themes_root` and
+     * `content_dir` match {@see self::restorePrevious()}.
+     *
+     * @param array{
+     *   themes_root?: string,
+     *   content_dir?: string
+     * } $args
+     *
+     * @return array{slug: string, name: string, version: string, path: string}|null
+     */
+    public static function latestBackup(string $slug, array $args = []): ?array
+    {
+        $slug = self::sanitizeSlug($slug);
+        if ($slug === '' || !self::isBackupSlug($slug)) {
+            return null;
+        }
+
+        $themesRoot = self::resolveThemesRoot(
+            isset($args['themes_root']) && is_string($args['themes_root']) ? $args['themes_root'] : null
+        );
+        if ($themesRoot === '' || is_link($themesRoot) || !is_dir($themesRoot)) {
+            return null;
+        }
+
+        $found = self::findRestorableBackup($slug, $themesRoot, $args);
+        if ($found === null) {
+            return null;
+        }
+
+        return [
+            'slug' => $slug,
+            'name' => $found['name'],
+            'version' => $found['version'],
+            'path' => $found['stamp'],
+        ];
     }
 
     /**
@@ -902,6 +1119,8 @@ class AP_Theme_Installer
      *   is_classic: bool,
      *   is_child: bool,
      *   overwritten: bool,
+     *   previous_version: string,
+     *   backup_path: string,
      *   errors: list<string>,
      *   warnings: list<string>
      * }
@@ -917,6 +1136,8 @@ class AP_Theme_Installer
             'is_classic' => false,
             'is_child' => false,
             'overwritten' => false,
+            'previous_version' => '',
+            'backup_path' => '',
             'errors' => [],
             'warnings' => [],
         ];
@@ -950,6 +1171,53 @@ class AP_Theme_Installer
         $value = preg_replace('/\\-+/', '-', $value) ?? $value;
 
         return trim($value, '-');
+    }
+
+    /**
+     * Directory name to overwrite. Prefers the requested on-disk name, then a
+     * case-insensitive match. The backup slug stays the sanitized lowercase form.
+     */
+    private static function installedDirName(string $themesRoot, string $slug, string $requested): string
+    {
+        $exact = self::plainDirName($requested);
+        if ($exact !== null && strtolower($exact) === $slug && self::isRealThemeDir($themesRoot . '/' . $exact)) {
+            return $exact;
+        }
+
+        $entries = @scandir($themesRoot);
+        if (!is_array($entries)) {
+            return $slug;
+        }
+        foreach ($entries as $entry) {
+            if ($entry === '.' || $entry === '..' || strtolower($entry) !== $slug) {
+                continue;
+            }
+            if (self::isRealThemeDir($themesRoot . '/' . $entry)) {
+                return $entry;
+            }
+        }
+
+        return $slug;
+    }
+
+    /**
+     * A single path segment safe to use as a theme directory name, case preserved.
+     */
+    private static function plainDirName(string $name): ?string
+    {
+        if ($name === '' || str_contains($name, '/') || str_contains($name, '\\') || str_contains($name, "\0")) {
+            return null;
+        }
+        if (preg_match('/\A[A-Za-z0-9]+(?:[_-][A-Za-z0-9]+)*\z/', $name) !== 1) {
+            return null;
+        }
+
+        return $name;
+    }
+
+    private static function isRealThemeDir(string $path): bool
+    {
+        return !is_link($path) && is_dir($path);
     }
 
     /**
@@ -1074,5 +1342,777 @@ class AP_Theme_Installer
             UPLOAD_ERR_EXTENSION => 'A PHP extension stopped the file upload.',
             default => 'File upload failed.',
         };
+    }
+
+    /**
+     * Move the new tree out of the themes directory and put the backup back.
+     *
+     * When the backup cannot be put back, `backup_path` stays set so the only
+     * remaining copy is still named in the result.
+     *
+     * @param array{
+     *   ok: bool,
+     *   slug: string,
+     *   path: string,
+     *   headers: array<string, string>,
+     *   is_block: bool,
+     *   is_classic: bool,
+     *   is_child: bool,
+     *   overwritten: bool,
+     *   previous_version: string,
+     *   backup_path: string,
+     *   errors: list<string>,
+     *   warnings: list<string>
+     * } $result
+     * @param array<string, string> $headers
+     *
+     * @return array{
+     *   ok: bool,
+     *   slug: string,
+     *   path: string,
+     *   headers: array<string, string>,
+     *   is_block: bool,
+     *   is_classic: bool,
+     *   is_child: bool,
+     *   overwritten: bool,
+     *   previous_version: string,
+     *   backup_path: string,
+     *   errors: list<string>,
+     *   warnings: list<string>
+     * }
+     */
+    private static function failOverwriteAndRestore(
+        array $result,
+        string $tmpBase,
+        string $backupPath,
+        string $dest,
+        string $slug,
+        array $headers,
+        string $previousVersion
+    ): array {
+        if ($tmpBase !== '') {
+            self::removeDir($tmpBase);
+        }
+        self::removePlacedTheme($dest);
+
+        $result['slug'] = $slug;
+        $result['headers'] = $headers;
+        $result['overwritten'] = false;
+        $result['ok'] = false;
+        $restored = !file_exists($dest)
+            && !is_link($dest)
+            && self::restoreBackupToDest($backupPath, $dest, $slug);
+        if (!$restored) {
+            $result['previous_version'] = $previousVersion;
+            $result['backup_path'] = $backupPath;
+            $result['errors'][] = 'Could not install the theme into the themes directory, '
+                . 'and the previous version could not be restored. Backup: ' . $backupPath;
+
+            return $result;
+        }
+
+        $result['errors'][] = 'Could not install the theme into the themes directory. '
+            . 'The previous version was restored.';
+
+        return $result;
+    }
+
+    /**
+     * Move the installed theme into a new stamp directory.
+     *
+     * On failure the theme is still at $dest, or it has been put back there.
+     *
+     * @return array{error: string, previous_version: string, backup_path: string}
+     */
+    private static function backupInstalledTheme(
+        string $themesRoot,
+        string $dest,
+        string $slug,
+        ?string $contentDir
+    ): array {
+        $fail = static function (string $error): array {
+            return ['error' => $error, 'previous_version' => '', 'backup_path' => ''];
+        };
+
+        if (!self::isBackupSlug($slug)) {
+            return $fail('Could not back up the existing theme, so it was left unchanged.');
+        }
+        if (is_link($dest)) {
+            return $fail('Cannot replace a symlinked theme path. The existing theme was left unchanged.');
+        }
+        if (!is_dir($dest)) {
+            return $fail('Could not back up the existing theme, so it was left unchanged.');
+        }
+
+        $resolvedContent = self::resolveContentDir($contentDir, $themesRoot);
+        $backupRoot = self::ensureBackupRoot($resolvedContent, $themesRoot);
+        if ($backupRoot === null) {
+            return $fail('Could not prepare the theme backup directory. The existing theme was left unchanged.');
+        }
+
+        $slugDir = $backupRoot . '/' . $slug;
+        if (is_link($slugDir) || !self::ensurePrivateDir($slugDir) || is_link($slugDir)) {
+            return $fail('Could not prepare the theme backup directory. The existing theme was left unchanged.');
+        }
+
+        $stampDir = self::createBackupStamp($slugDir);
+        if ($stampDir === null) {
+            return $fail('Could not prepare the theme backup directory. The existing theme was left unchanged.');
+        }
+
+        $previousVersion = self::versionFromThemeDir($dest);
+        $payload = $stampDir . '/' . $slug;
+        $moved = self::movePath($dest, $payload)
+            && self::backupPayloadIsSafe($backupRoot, $themesRoot, $payload);
+        if (!$moved) {
+            if (!file_exists($dest) && !is_link($dest) && (is_dir($payload) || is_link($payload))) {
+                self::movePath($payload, $dest);
+            }
+            self::removeBackupStamp($stampDir);
+
+            return $fail('Could not back up the existing theme, so it was left unchanged.');
+        }
+
+        $realStamp = realpath($stampDir);
+
+        return [
+            'error' => '',
+            'previous_version' => $previousVersion,
+            'backup_path' => $realStamp === false ? $stampDir : $realStamp,
+        ];
+    }
+
+    /**
+     * Move `{stamp}/{slug}` back to the themes directory and drop the empty stamp.
+     */
+    private static function restoreBackupToDest(string $stampDir, string $dest, string $slug): bool
+    {
+        $payload = rtrim($stampDir, '/\\') . '/' . $slug;
+        if (is_link($payload) || !is_dir($payload) || is_link($dest) || file_exists($dest)) {
+            return false;
+        }
+        if (!self::movePath($payload, $dest) || !is_dir($dest) || is_link($dest)) {
+            return false;
+        }
+
+        self::removeBackupStamp($stampDir);
+
+        return true;
+    }
+
+    /**
+     * @param array{stamp: string, payload: string, version: string, name: string} $found
+     * @param array{
+     *   ok: bool,
+     *   slug: string,
+     *   version: string,
+     *   backup_path: string,
+     *   errors: list<string>
+     * } $result
+     *
+     * @return array{
+     *   ok: bool,
+     *   slug: string,
+     *   version: string,
+     *   backup_path: string,
+     *   errors: list<string>
+     * }
+     */
+    private static function finishRestore(
+        array $result,
+        array $found,
+        string $dest,
+        string $slug,
+        string $displaced
+    ): array {
+        if (file_exists($dest) || is_link($dest)) {
+            return self::abortRestore($result, $dest, $slug, $displaced, $found['payload']);
+        }
+
+        $payload = $found['payload'];
+        $moved = self::movePath($payload, $dest);
+        $style = $dest . '/style.css';
+        $liveOk = $moved
+            && is_dir($dest)
+            && !is_link($dest)
+            && is_file($style)
+            && !is_link($style);
+        if (!$liveOk) {
+            if (!is_dir($payload) && is_dir($dest) && !is_link($dest)) {
+                self::movePath($dest, $payload);
+            }
+            self::removePlacedTheme($dest);
+            if ($displaced !== '') {
+                if (!self::restoreBackupToDest($displaced, $dest, $slug)) {
+                    $result['backup_path'] = $displaced;
+                    $result['errors'][] = 'Could not restore the previous theme, '
+                        . 'and the installed theme could not be put back.';
+
+                    return $result;
+                }
+                $result['errors'][] = 'Could not restore the previous theme. The installed theme was left unchanged.';
+
+                return $result;
+            }
+            $result['errors'][] = 'Could not restore the previous theme.';
+
+            return $result;
+        }
+
+        self::removeBackupStamp($found['stamp']);
+        if ($displaced !== '') {
+            self::pruneSlugBackups(dirname($displaced), self::DEFAULT_MAX_BACKUPS);
+        }
+
+        $result['ok'] = true;
+        $result['version'] = $found['version'];
+        $result['backup_path'] = $displaced;
+
+        return $result;
+    }
+
+    /**
+     * Put the theme that was installed before this restore back in place.
+     *
+     * @param array{
+     *   ok: bool,
+     *   slug: string,
+     *   version: string,
+     *   backup_path: string,
+     *   errors: list<string>
+     * } $result
+     *
+     * @return array{
+     *   ok: bool,
+     *   slug: string,
+     *   version: string,
+     *   backup_path: string,
+     *   errors: list<string>
+     * }
+     */
+    private static function abortRestore(
+        array $result,
+        string $dest,
+        string $slug,
+        string $displaced,
+        string $payload
+    ): array {
+        if (!is_dir($payload) && is_dir($dest) && !is_link($dest)) {
+            self::movePath($dest, $payload);
+        }
+        self::removePlacedTheme($dest);
+        if ($displaced === '') {
+            $result['errors'][] = 'Could not restore the previous theme.';
+
+            return $result;
+        }
+        if (!file_exists($dest) && !is_link($dest) && self::restoreBackupToDest($displaced, $dest, $slug)) {
+            $result['errors'][] = 'Could not restore the previous theme. The installed theme was left unchanged.';
+
+            return $result;
+        }
+
+        $result['backup_path'] = $displaced;
+        $result['errors'][] = 'Could not restore the previous theme, and the installed theme could not be put back.';
+
+        return $result;
+    }
+
+    /**
+     * @return array{ok: bool, slug: string, version: string, backup_path: string, errors: list<string>}
+     */
+    private static function emptyRestoreResult(): array
+    {
+        return [
+            'ok' => false,
+            'slug' => '',
+            'version' => '',
+            'backup_path' => '',
+            'errors' => [],
+        ];
+    }
+
+    /**
+     * Newest stamp whose payload is `{stamp}/{slug}` with a real style.css.
+     *
+     * @param array<string, mixed> $args
+     *
+     * @return array{stamp: string, payload: string, version: string, name: string}|null
+     */
+    private static function findRestorableBackup(string $slug, string $themesRoot, array $args): ?array
+    {
+        $contentDir = self::resolveContentDir(
+            isset($args['content_dir']) && is_string($args['content_dir']) ? $args['content_dir'] : null,
+            $themesRoot
+        );
+        if ($contentDir === '') {
+            return null;
+        }
+
+        $backupParent = rtrim($contentDir, '/\\') . '/' . self::BACKUP_PARENT_NAME;
+        if (
+            is_link($backupParent)
+            || !is_dir($backupParent)
+            || self::directoryIsInside($themesRoot, $backupParent)
+            || self::directoryIsInside($backupParent, $themesRoot)
+        ) {
+            return null;
+        }
+
+        $slugDir = $backupParent . '/' . $slug;
+        if (is_link($slugDir) || !is_dir($slugDir)) {
+            return null;
+        }
+
+        $rootReal = realpath($backupParent);
+        $slugReal = realpath($slugDir);
+        if ($rootReal === false || $slugReal === false) {
+            return null;
+        }
+        if (!self::pathIsInside(self::normalizeFsPath($rootReal), self::normalizeFsPath($slugReal))) {
+            return null;
+        }
+
+        $stampDir = self::newestBackupStamp($slugReal);
+        if ($stampDir === null) {
+            return null;
+        }
+
+        $payload = $stampDir . '/' . $slug;
+        if (!self::backupPayloadIsSafe($rootReal, $themesRoot, $payload)) {
+            return null;
+        }
+
+        $headers = self::headersFromThemeDir($payload);
+        if ($headers === [] || trim((string) ($headers['Theme Name'] ?? '')) === '') {
+            return null;
+        }
+
+        $realStamp = realpath($stampDir);
+
+        return [
+            'stamp' => $realStamp === false ? $stampDir : $realStamp,
+            'payload' => $payload,
+            'version' => trim((string) ($headers['Version'] ?? '')),
+            'name' => trim((string) ($headers['Theme Name'] ?? '')),
+        ];
+    }
+
+    /**
+     * Create `{content}/.ap-theme-backups` at mode 0700, outside the themes directory.
+     *
+     * A deny `.htaccess` is written in that directory when one is not already there.
+     */
+    private static function ensureBackupRoot(string $contentDir, string $themesRoot): ?string
+    {
+        if ($contentDir === '' || !is_dir($contentDir) || is_link($contentDir) || !is_writable($contentDir)) {
+            return null;
+        }
+
+        $root = rtrim($contentDir, '/\\') . '/' . self::BACKUP_PARENT_NAME;
+        if (
+            is_link($root)
+            || self::directoryIsInside($themesRoot, $root)
+            || self::directoryIsInside($root, $themesRoot)
+        ) {
+            return null;
+        }
+        if (!self::ensurePrivateDir($root) || is_link($root)) {
+            return null;
+        }
+
+        $real = realpath($root);
+        $contentReal = realpath($contentDir);
+        if ($real === false || $contentReal === false) {
+            return null;
+        }
+        if (!self::pathIsInside(self::normalizeFsPath($contentReal), self::normalizeFsPath($real))) {
+            return null;
+        }
+        if (self::directoryIsInside($themesRoot, $real)) {
+            return null;
+        }
+
+        $deny = $real . '/.htaccess';
+        if (!is_file($deny)) {
+            $written = @file_put_contents($deny, self::BACKUP_HTACCESS);
+            if ($written === false) {
+                return null;
+            }
+            @chmod($deny, 0644);
+        }
+
+        return $real;
+    }
+
+    /**
+     * Create one `{YmdHis}{sequence}-{hex}` directory under the slug's backup directory.
+     *
+     * The sequence is per process so two backups in the same UTC second still
+     * sort in the order they were created.
+     */
+    private static function createBackupStamp(string $slugDir): ?string
+    {
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $sequence = self::$backupSequence + 1 + $attempt;
+            if ($sequence > 999999) {
+                return null;
+            }
+
+            try {
+                $hex = bin2hex(random_bytes(4));
+            } catch (\Throwable) {
+                return null;
+            }
+
+            $stamp = gmdate('YmdHis') . sprintf('%06d', $sequence) . '-' . $hex;
+            if (preg_match(self::BACKUP_STAMP_PATTERN, $stamp) !== 1) {
+                continue;
+            }
+
+            $path = $slugDir . '/' . $stamp;
+            if (!@mkdir($path, 0700)) {
+                continue;
+            }
+
+            self::$backupSequence = $sequence;
+            @chmod($path, 0700);
+            if (is_dir($path) && !is_link($path)) {
+                return $path;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Whether a backed-up theme resolved inside the backup root and outside themes.
+     */
+    private static function backupPayloadIsSafe(string $backupRoot, string $themesRoot, string $payload): bool
+    {
+        if (is_link($payload) || !is_dir($payload)) {
+            return false;
+        }
+
+        $rootReal = realpath($backupRoot);
+        $payloadReal = realpath($payload);
+        if ($rootReal === false || $payloadReal === false) {
+            return false;
+        }
+
+        $root = self::normalizeFsPath($rootReal);
+        $path = self::normalizeFsPath($payloadReal);
+        if (!self::pathIsInside($root, $path)) {
+            return false;
+        }
+
+        $themesReal = realpath($themesRoot);
+        if ($themesReal !== false) {
+            $themes = self::normalizeFsPath($themesReal);
+            if ($path === $themes || self::pathIsInside($themes, $path)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Move a directory. `rename` is used when it succeeds.
+     *
+     * When `rename` fails and the destination was not created, the tree is
+     * copied and the source is removed. A failed copy removes a partial
+     * destination. Symlinks are refused.
+     */
+    private static function movePath(string $from, string $to): bool
+    {
+        if ($from === '' || $to === '' || is_link($from) || is_link($to) || file_exists($to) || !is_dir($from)) {
+            return false;
+        }
+
+        if (@rename($from, $to)) {
+            return is_dir($to) && !is_link($to);
+        }
+        if (file_exists($to) || is_link($to)) {
+            return false;
+        }
+        if (!self::copyDir($from, $to)) {
+            self::removePlacedTheme($to);
+
+            return false;
+        }
+        if (!self::removeDir($from)) {
+            self::removePlacedTheme($to);
+
+            return false;
+        }
+
+        return is_dir($to) && !is_link($to);
+    }
+
+    /**
+     * Delete a partial theme destination. A missing path counts as clear.
+     */
+    private static function removePlacedTheme(string $dest): bool
+    {
+        if (is_link($dest) || (file_exists($dest) && !is_dir($dest))) {
+            return @unlink($dest);
+        }
+        if (is_dir($dest)) {
+            return self::removeDir($dest);
+        }
+
+        return true;
+    }
+
+    /**
+     * Delete one stamp directory. Removes the slug directory and backup root when they are empty.
+     */
+    private static function removeBackupStamp(string $stampDir): void
+    {
+        $stampDir = rtrim($stampDir, '/\\');
+        $stamp = basename($stampDir);
+        if (preg_match(self::BACKUP_STAMP_PATTERN, $stamp) !== 1) {
+            return;
+        }
+
+        $slugDir = dirname($stampDir);
+        $root = dirname($slugDir);
+        if (basename($root) !== self::BACKUP_PARENT_NAME || is_link($stampDir)) {
+            return;
+        }
+
+        self::removeDir($stampDir);
+        if (!is_dir($slugDir) || is_link($slugDir) || !self::directoryIsEmpty($slugDir)) {
+            return;
+        }
+        @rmdir($slugDir);
+
+        if (!is_dir($root) || is_link($root)) {
+            return;
+        }
+
+        $entries = @scandir($root);
+        if (!is_array($entries)) {
+            return;
+        }
+        foreach ($entries as $entry) {
+            if ($entry === '.' || $entry === '..' || $entry === '.htaccess') {
+                continue;
+            }
+
+            return;
+        }
+
+        @unlink($root . '/.htaccess');
+        @rmdir($root);
+    }
+
+    /**
+     * Keep the newest stamp directories for one slug and delete the rest.
+     *
+     * `$slugDir` is `{content}/.ap-theme-backups/{slug}`. Names that are not
+     * stamp directories are left alone.
+     */
+    private static function pruneSlugBackups(string $slugDir, int $keep): void
+    {
+        if ($keep < 1 || is_link($slugDir) || !is_dir($slugDir)) {
+            return;
+        }
+        if (basename(dirname($slugDir)) !== self::BACKUP_PARENT_NAME) {
+            return;
+        }
+
+        $entries = @scandir($slugDir);
+        if (!is_array($entries)) {
+            return;
+        }
+
+        $stamps = [];
+        foreach ($entries as $entry) {
+            if (preg_match(self::BACKUP_STAMP_PATTERN, $entry) !== 1) {
+                continue;
+            }
+            $path = $slugDir . '/' . $entry;
+            if (is_dir($path) && !is_link($path)) {
+                $stamps[] = $entry;
+            }
+        }
+
+        rsort($stamps, SORT_STRING);
+        foreach (array_slice($stamps, $keep) as $entry) {
+            self::removeDir($slugDir . '/' . $entry);
+        }
+    }
+
+    private static function newestBackupStamp(string $slugDir): ?string
+    {
+        if (is_link($slugDir) || !is_dir($slugDir)) {
+            return null;
+        }
+
+        $entries = @scandir($slugDir);
+        if (!is_array($entries)) {
+            return null;
+        }
+
+        $stamps = [];
+        foreach ($entries as $entry) {
+            if (preg_match(self::BACKUP_STAMP_PATTERN, $entry) !== 1) {
+                continue;
+            }
+            $path = $slugDir . '/' . $entry;
+            if (is_dir($path) && !is_link($path)) {
+                $stamps[] = $entry;
+            }
+        }
+        if ($stamps === []) {
+            return null;
+        }
+
+        rsort($stamps, SORT_STRING);
+
+        return $slugDir . '/' . $stamps[0];
+    }
+
+    /**
+     * Content directory that owns `.ap-theme-backups`.
+     *
+     * An explicit directory wins. Otherwise `AP_CONTENT_DIR` wins when that
+     * constant is defined and non-empty. Otherwise the parent of the themes
+     * directory is used.
+     */
+    private static function resolveContentDir(?string $contentDir, string $themesRoot): string
+    {
+        if ($contentDir !== null && trim($contentDir) !== '') {
+            return rtrim($contentDir, '/\\');
+        }
+        if (defined('AP_CONTENT_DIR') && is_string(AP_CONTENT_DIR) && AP_CONTENT_DIR !== '') {
+            return rtrim(AP_CONTENT_DIR, '/\\');
+        }
+
+        $themesRoot = rtrim($themesRoot, '/\\');
+        if ($themesRoot !== '' && $themesRoot !== '.' && $themesRoot !== '/') {
+            $parent = dirname($themesRoot);
+            if ($parent !== '' && $parent !== '.' && $parent !== $themesRoot) {
+                return $parent;
+            }
+        }
+
+        return '';
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private static function headersFromThemeDir(string $dir): array
+    {
+        $style = rtrim($dir, '/\\') . '/style.css';
+        if (!is_file($style) || is_link($style)) {
+            return [];
+        }
+        $raw = @file_get_contents($style);
+        if (!is_string($raw) || $raw === '') {
+            return [];
+        }
+
+        return self::parseStyleCssContents($raw);
+    }
+
+    private static function versionFromThemeDir(string $dir): string
+    {
+        return trim((string) (self::headersFromThemeDir($dir)['Version'] ?? ''));
+    }
+
+    private static function isBackupSlug(string $slug): bool
+    {
+        return $slug !== '.'
+            && $slug !== '..'
+            && !str_contains($slug, '/')
+            && !str_contains($slug, '\\')
+            && preg_match('/\A[a-z0-9]+(?:[_-][a-z0-9]+)*\z/', $slug) === 1;
+    }
+
+    /**
+     * Create a directory at mode 0700. An existing directory is left unchanged.
+     */
+    private static function ensurePrivateDir(string $path): bool
+    {
+        if (is_link($path)) {
+            return false;
+        }
+        if (is_dir($path)) {
+            return is_writable($path);
+        }
+        if (!@mkdir($path, 0700, true) && !is_dir($path)) {
+            return false;
+        }
+        @chmod($path, 0700);
+
+        return is_dir($path) && !is_link($path) && is_writable($path);
+    }
+
+    private static function directoryIsEmpty(string $dir): bool
+    {
+        if (is_link($dir) || !is_dir($dir)) {
+            return false;
+        }
+        $entries = @scandir($dir);
+        if (!is_array($entries)) {
+            return false;
+        }
+        foreach ($entries as $entry) {
+            if ($entry !== '.' && $entry !== '..') {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Whether $path is the same as $root or a location inside it.
+     */
+    private static function directoryIsInside(string $root, string $path): bool
+    {
+        $rootNorm = self::normalizeFsPath(rtrim($root, '/\\'));
+        $pathNorm = self::normalizeFsPath(rtrim($path, '/\\'));
+        if ($rootNorm === '' || $pathNorm === '') {
+            return false;
+        }
+        if ($pathNorm === $rootNorm || self::pathIsInside($rootNorm, $pathNorm)) {
+            return true;
+        }
+
+        $rootReal = realpath($root);
+        $pathReal = realpath($path);
+        if ($rootReal === false || $pathReal === false) {
+            return false;
+        }
+        $rootReal = self::normalizeFsPath($rootReal);
+        $pathReal = self::normalizeFsPath($pathReal);
+
+        return $pathReal === $rootReal || self::pathIsInside($rootReal, $pathReal);
+    }
+
+    private static function pathIsInside(string $root, string $path): bool
+    {
+        $root = self::normalizeFsPath($root);
+        $path = self::normalizeFsPath($path);
+        if ($root === '' || $path === '') {
+            return false;
+        }
+
+        return $path === $root || str_starts_with($path, $root . '/');
+    }
+
+    private static function normalizeFsPath(string $path): string
+    {
+        $path = str_replace('\\', '/', $path);
+        if ($path !== '/') {
+            $path = rtrim($path, '/');
+        }
+
+        return $path;
     }
 }

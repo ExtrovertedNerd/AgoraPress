@@ -479,6 +479,15 @@ Do this at every core release:
 
 ---
 
+## Official theme updates
+
+Official theme updates use the same signed catalog fetch (no site identity).
+The request is `catalog.json` and `catalog.json.minisig`. The previous
+theme is kept under `.ap-theme-backups`. Updating never switches the active
+theme.
+
+---
+
 ## Not in core
 
 Say **not in core** rather than inventing these:

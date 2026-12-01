@@ -168,9 +168,19 @@ final class AdminExtUpdateActionTest extends TestCase
         $post['ext_type'] = 'theme';
         $post['_ap_nonce'] = AP_Nonce::create('ext-update_theme_ap-buttons', $this->adminId);
         $r = $this->act($post, $this->adminId);
-        $this->assertSame('bad_request', $r['status']);
+        $this->assertNotSame('bad_request', $r['status'], 'a theme update is an action');
+        $this->assertSame('failed', $r['status']);
+        $this->assertSame('That extension is not in the catalog.', $r['notice']);
         $this->assertSame(0, $this->httpCalls);
 
-        $this->assertSame('', AP_Admin_Ext_Action::successNotice(['message' => 'ext_updated', 'ext_type' => 'theme', 'ext_name' => 'Cedar', 'ext_version' => '1.1.0']));
+        $this->assertSame(
+            'Updated Cedar to 1.1.0. The previous version was kept as a backup.',
+            AP_Admin_Ext_Action::successNotice([
+                'message' => 'ext_updated',
+                'ext_type' => 'theme',
+                'ext_name' => 'Cedar',
+                'ext_version' => '1.1.0',
+            ])
+        );
     }
 }

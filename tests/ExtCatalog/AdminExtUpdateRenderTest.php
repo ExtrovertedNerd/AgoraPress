@@ -83,14 +83,30 @@ final class AdminExtUpdateRenderTest extends TestCase
         $this->assertStringNotContainsString('Update to 2.0.0', $html);
     }
 
-    public function testThemeWithANewerVersionIsShownAsInstalledWithNoForm(): void
+    public function testThemeWithANewerVersionGetsAnUpdateForm(): void
     {
         $adminId = $this->createUser('updadmin2', 'administrator');
         $html = AP_Admin_Ext_Browse::render('theme', $this->rows('theme'), $adminId, $this->db);
-        $this->assertStringNotContainsString('value="update"', $html, 'theme updates are not offered yet');
-        $this->assertStringNotContainsString('Update available', $html);
-        $this->assertStringNotContainsString('<form', $html);
+
+        $this->assertSame(1, substr_count($html, 'name="ap_ext_action" value="update"'));
+        $this->assertSame(0, substr_count($html, 'name="ap_ext_action" value="install"'));
+        $this->assertStringContainsString('name="ext_type" value="theme"', $html);
+        $this->assertStringContainsString('name="ext_slug" value="ap-old"', $html);
+        $this->assertStringContainsString('>Update to 2.0.0</button>', $html);
+        $this->assertStringContainsString('Update available: 1.0.0 installed, 2.0.0 available', $html);
+        $this->assertStringContainsString('theme-install.php', $html);
         $this->assertStringContainsString('Installed (1.0.0)', $html);
         $this->assertStringContainsString('Requires AgoraPress 0.9.0 or newer', $html);
+
+        $this->assertGreaterThanOrEqual(1, preg_match_all('/name="_ap_nonce" value="([^"]+)"/', $html, $m));
+        $valid = static fn (string $action, int $uid): bool => array_reduce(
+            $m[1],
+            static fn (bool $carry, string $n): bool => $carry || ap_check_nonce($n, $action, $uid),
+            false
+        );
+        $this->assertTrue($valid('ext-update_theme_ap-old', $adminId));
+        $this->assertFalse($valid('ext-install_theme_ap-old', $adminId), 'an install nonce is not an update nonce');
+        $this->assertFalse($valid('ext-update_plugin_ap-old', $adminId), 'a plugin nonce is not a theme nonce');
+        $this->assertFalse($valid('ext-update_theme_ap-old', $adminId + 1));
     }
 }

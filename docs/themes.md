@@ -4,7 +4,7 @@ This is the **theme integrator guide** for AgoraPress **`0.3.13-beta`** (schema 
 
 AgoraPress themes are **pure PHP templates** with a classic WordPress-inspired hierarchy. Block / Full Site Editing themes (`theme.json`, HTML block templates) are **out of scope** for the native loader (see [compatibility](compatibility.md)) — they are **not in core**. Operator screens: [admin.md](admin.md). Activate from the shell: [cli.md](cli.md). Forum templates: [forums.md](forums.md). Core does **not** auto-inject a comment form into themes that never call `ap_comments_template()`.
 
-Official themes install from Add Themes (`/ap-admin/theme-install.php`). See [Add Plugins and Add Themes](admin.md#add-plugins-and-add-themes). Installing never activates the theme. Theme updates are not offered yet.
+Official themes install and update from Add Themes (`/ap-admin/theme-install.php`). See [Add Plugins and Add Themes](admin.md#add-plugins-and-add-themes). Installing never activates the theme. An update never activates or switches the active theme. The previous version is kept as a backup under `.ap-theme-backups`.
 
 **Source:** `ap-includes/class-ap-theme.php`, `template-tags.php`, `class-ap-assets.php`, `theme-compat/comments.php`, `ap-includes/css/ap-spoiler.css`  
 **Default theme:** `ap-content/themes/agora/`

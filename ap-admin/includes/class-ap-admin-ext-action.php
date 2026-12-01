@@ -1,10 +1,10 @@
 <?php
 
 /**
- * Add Plugins and Add Themes POST handler for a verified catalog install or plugin update.
+ * Add Plugins and Add Themes POST handler for a verified catalog install or update.
  *
  * Capability is checked before the nonce. Failure notices are fixed sentences
- * and never include the raw installer code. Theme updates are not an action.
+ * and never include the raw installer code.
  *
  * @package AgoraPress
  */
@@ -12,7 +12,7 @@
 declare(strict_types=1);
 
 /**
- * Request gate for installing a catalog plugin or theme, or updating a plugin.
+ * Request gate for installing or updating a catalog plugin or theme.
  */
 final class AP_Admin_Ext_Action
 {
@@ -37,10 +37,11 @@ final class AP_Admin_Ext_Action
     ];
 
     /**
-     * Accept or refuse one install or plugin-update POST.
+     * Accept or refuse one install or update POST.
      *
      * Ignored unless the method is POST and ap_ext_action is install or update.
-     * A bad type or slug, or a theme update, is refused before the capability check.
+     * A bad type or slug is refused before the capability check. install_themes
+     * is required for a theme, and it is checked before the nonce.
      *
      * @param array<string, mixed> $post
      * @param array<string, mixed> $catalog
@@ -69,7 +70,7 @@ final class AP_Admin_Ext_Action
 
         $type = self::field($post, 'ext_type');
         $slug = self::field($post, 'ext_slug');
-        if (!self::shapeOk($type, $slug, $opts) || ($action === 'update' && $type !== 'plugin')) {
+        if (!self::shapeOk($type, $slug, $opts)) {
             return self::outcome(true, 'bad_request', self::NOTICE_BAD_REQUEST, 'error');
         }
 
@@ -129,7 +130,7 @@ final class AP_Admin_Ext_Action
         if ($message === 'ext_installed' && $type === 'theme') {
             return 'Installed ' . $name . ' ' . $version . '. Activate it on the Themes screen.';
         }
-        if ($message === 'ext_updated' && $type === 'plugin') {
+        if ($message === 'ext_updated' && ($type === 'plugin' || $type === 'theme')) {
             return 'Updated ' . $name . ' to ' . $version . '. The previous version was kept as a backup.';
         }
 

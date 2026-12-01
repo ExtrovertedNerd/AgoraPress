@@ -51,7 +51,6 @@ require __DIR__ . '/admin-header.php';
 <p class="ap-help">
     Official AgoraPress themes. Each download is checked against a signature before it is installed.
     Installing never activates a theme; activate it on the Themes screen.
-    Theme updates are not offered yet.
 </p>
 <?php
 echo AP_Admin_Ext_Browse::statusNotice($load);

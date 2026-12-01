@@ -86,6 +86,25 @@ final class AdminExtThemeActionTest extends TestCase
         $this->assertFileExists($this->themesRoot . '/test-theme/style.css');
     }
 
+    public function testAdministratorUpdatesATheme(): void
+    {
+        $this->writeTheme('test-theme', '1.0.0');
+        $r = $this->act($this->post('update'), $this->adminId, '1.1.0');
+        $this->assertTrue($r['handled']);
+        $this->assertSame('updated', $r['status']);
+        $this->assertSame(
+            ['message' => 'ext_updated', 'ext_type' => 'theme', 'ext_name' => 'Test-theme', 'ext_version' => '1.1.0'],
+            $r['redirect_query']
+        );
+        $query = $r['redirect_query'];
+        $this->assertIsArray($query);
+        $this->assertSame(
+            'Updated Test-theme to 1.1.0. The previous version was kept as a backup.',
+            AP_Admin_Ext_Action::successNotice($query)
+        );
+        $this->assertStringContainsString('1.1.0', (string) file_get_contents($this->themesRoot . '/test-theme/style.css'));
+    }
+
     public function testThemeNoticesNameTheThemesScreen(): void
     {
         $this->assertSame(
@@ -93,9 +112,8 @@ final class AdminExtThemeActionTest extends TestCase
             AP_Admin_Ext_Action::successNotice(['message' => 'ext_installed', 'ext_type' => 'theme', 'ext_name' => 'Cedar', 'ext_version' => '1.0.0'])
         );
         $this->assertSame(
-            '',
-            AP_Admin_Ext_Action::successNotice(['message' => 'ext_updated', 'ext_type' => 'theme', 'ext_name' => 'Cedar', 'ext_version' => '1.1.0']),
-            'theme updates are not offered yet'
+            'Updated Cedar to 1.1.0. The previous version was kept as a backup.',
+            AP_Admin_Ext_Action::successNotice(['message' => 'ext_updated', 'ext_type' => 'theme', 'ext_name' => 'Cedar', 'ext_version' => '1.1.0'])
         );
         $this->assertSame(
             'Installed Buttons 0.1.0. Activate it on the Installed Plugins screen.',
@@ -121,8 +139,10 @@ final class AdminExtThemeActionTest extends TestCase
         $this->writeTheme('test-theme', '1.0.0');
         $have = $this->act($this->post('install'), $this->adminId);
         $this->assertSame('That extension is already installed.', $have['notice']);
-        $update = $this->act($this->post('update'), $this->adminId, '1.1.0');
-        $this->assertSame('bad_request', $update['status'], 'there is no theme update action');
+        $update = $this->act($this->post('update'), $this->adminId, '1.0.0');
+        $this->assertSame('failed', $update['status']);
+        $this->assertSame('That extension is already up to date.', $update['notice']);
+        $this->assertSame(0, $this->httpCalls);
     }
 
     public function testThemeInstallNeedsTheThemeCapabilityNotThePluginOne(): void
