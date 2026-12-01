@@ -77,9 +77,20 @@ final class AP_Admin_Ext_Browse
                 $html .= '<p class="ap-ext-state">Installed (' . $instVer . ')</p>';
                 break;
             case 'update':
-                $instV = ap_esc_html($row['installed_version']);
+                $instV = ap_esc_html((string) ($row['installed_version'] ?? ''));
+                if ($type === 'theme') {
+                    $html .= '<p class="ap-ext-state">Installed (' . $instV . ')</p>';
+                    break;
+                }
                 $msg = 'Update available: ' . $instV . ' installed, ' . $version . ' available';
                 $html .= '<p class="ap-ext-state">' . $msg . '</p>';
+                $html .= self::form(
+                    $type,
+                    (string) $row['slug'],
+                    'update',
+                    'Update to ' . (string) $row['version'],
+                    $userId
+                );
                 break;
             case 'incompatible':
                 $req = ap_esc_html($row['requires']);

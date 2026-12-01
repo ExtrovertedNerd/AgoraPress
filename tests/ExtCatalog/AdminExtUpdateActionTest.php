@@ -88,7 +88,15 @@ final class AdminExtUpdateActionTest extends TestCase
     {
         $text = AP_Admin_Ext_Action::successNotice(['message' => 'ext_updated', 'ext_type' => 'plugin', 'ext_name' => 'Buttons', 'ext_version' => '0.1.0']);
         $this->assertSame('Updated Buttons to 0.1.0. The previous version was kept as a backup.', $text);
-        $this->assertSame('Installed Buttons 0.1.0. Activate it on the Installed Plugins screen.', AP_Admin_Ext_Action::successNotice(['message' => 'ext_installed', 'ext_type' => 'plugin', 'ext_name' => 'Buttons', 'ext_version' => '0.1.0']));
+        $this->assertSame(
+            'Installed Buttons 0.1.0. Activate it on the Installed Plugins screen.',
+            AP_Admin_Ext_Action::successNotice([
+                'message' => 'ext_installed',
+                'ext_type' => 'plugin',
+                'ext_name' => 'Buttons',
+                'ext_version' => '0.1.0',
+            ])
+        );
     }
 
     public function testCapabilityThenNonceStillApply(): void
@@ -129,9 +137,15 @@ final class AdminExtUpdateActionTest extends TestCase
         $this->assertSame($before, $this->mainFile());
 
         $entry = AP_Ext_Catalog::find($this->catalog, 'plugin', 'ap-buttons') ?? [];
-        $down = AP_Admin_Ext_Action::handle('POST', $this->post(), $this->adminId, $this->db, $this->catalog,
+        $down = AP_Admin_Ext_Action::handle(
+            'POST',
+            $this->post(),
+            $this->adminId,
+            $this->db,
+            $this->catalog,
             static fn (string $u, array $o): array => ['status' => 0, 'body' => '', 'error' => 'x'],
-            ['plugins_root' => $this->pluginsRoot, 'content_dir' => $this->contentDir, 'tmp_dir' => $this->work . '/tmp']);
+            ['plugins_root' => $this->pluginsRoot, 'content_dir' => $this->contentDir, 'tmp_dir' => $this->work . '/tmp']
+        );
         $this->assertSame('The download could not be fetched. Nothing was changed.', $down['notice']);
         $this->assertSame($before, $this->mainFile());
         $this->assertNotSame([], $entry);

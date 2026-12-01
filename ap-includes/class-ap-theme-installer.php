@@ -21,6 +21,12 @@ class AP_Theme_Installer
     /** Default max theme zip size (40 MiB) when not overridden. */
     public const DEFAULT_MAX_BYTES = 41943040;
 
+    /** Unix file-type mask in the high 16 bits of a zip external attribute. */
+    private const UNIX_S_IFMT = 0170000;
+
+    /** Unix symbolic-link type. A zero type (typical of DOS zips) is not this. */
+    private const UNIX_S_IFLNK = 0120000;
+
     /** Protected shipped theme slug — cannot be deleted or overwritten. */
     public const PROTECTED_SLUGS = ['agora'];
 
@@ -661,6 +667,12 @@ class AP_Theme_Installer
             if ($name === '') {
                 continue;
             }
+            if (self::zipEntryIsSymlink($zip, $i)) {
+                return [
+                    'error' => 'Theme zip contains a symbolic link and was rejected.',
+                    'file_count' => $fileCount,
+                ];
+            }
             if (str_contains($name, '..') || str_starts_with($name, '/') || preg_match('#^[A-Za-z]:/#', $name) === 1) {
                 return ['error' => 'Zip contains unsafe paths and was rejected.', 'file_count' => $fileCount];
             }
@@ -706,6 +718,22 @@ class AP_Theme_Installer
         }
 
         return ['error' => '', 'file_count' => $fileCount];
+    }
+
+    /**
+     * True when the central-directory Unix mode says this entry is a symbolic link.
+     *
+     * A missing or zero type is a regular DOS/Windows entry and is allowed.
+     */
+    private static function zipEntryIsSymlink(ZipArchive $zip, int $index): bool
+    {
+        $opsys = 0;
+        $attr = 0;
+        if ($zip->getExternalAttributesIndex($index, $opsys, $attr) !== true || !is_int($attr)) {
+            return false;
+        }
+
+        return (($attr >> 16) & self::UNIX_S_IFMT) === self::UNIX_S_IFLNK;
     }
 
     private static function extractThemeFiles(ZipArchive $zip, string $zipRoot, string $destDir): string

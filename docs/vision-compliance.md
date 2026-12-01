@@ -20,7 +20,8 @@ AgoraPress still matches the mission: a **free, lightweight, privacy-respecting*
 | Three independent modules (Static Pages / Blog / Forum) | Pass |
 | Classic WP Theme Compatibility Layer | Pass (solid for classic PHP themes) |
 | Secure & private defaults | Pass |
-| Non-goals respected (Gutenberg, SaaS marketplace, heavy AI, PHP &lt; 8.2) | Pass |
+| Non-goals respected (Gutenberg, SaaS / paid marketplace, heavy AI, PHP &lt; 8.2) | Pass |
+| Official extension catalog (free, signed) | Pass (Add Plugins and Add Themes; not a paid marketplace) |
 | Live-site install readiness (hardening, installer, Site Health) | Pass |
 | Local site analytics (opt-in, no third party) | Pass (shipped in 0.2.0-beta; default off) |
 | Forum likes + edit/moderation UI | Pass (shipped in 0.2.1-beta; ACL-gated) |

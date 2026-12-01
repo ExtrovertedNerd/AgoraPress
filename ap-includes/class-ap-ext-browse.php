@@ -71,4 +71,33 @@ final class AP_Ext_Browse
 
         return $rows;
     }
+
+    /**
+     * Installed themes as slug, name, version, and whether that theme is active.
+     *
+     * Rows come from AP_Theme::listThemes(), which skips dot entries and folder
+     * names that are not already safe slugs. Order is by slug.
+     *
+     * @return list<array{slug: string, name: string, version: string, active: bool}>
+     */
+    public static function installedThemes(): array
+    {
+        if (!class_exists('AP_Theme', false)) {
+            return [];
+        }
+
+        $active = AP_Theme::getStylesheet();
+        $rows = [];
+        foreach (AP_Theme::listThemes() as $slug => $headers) {
+            $name = trim((string) ($headers['Theme Name'] ?? ''));
+            $rows[] = [
+                'slug' => (string) $slug,
+                'name' => $name !== '' ? $name : (string) $slug,
+                'version' => trim((string) ($headers['Version'] ?? '')),
+                'active' => (string) $slug === $active,
+            ];
+        }
+
+        return $rows;
+    }
 }

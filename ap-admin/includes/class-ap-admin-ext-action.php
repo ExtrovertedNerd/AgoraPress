@@ -1,10 +1,10 @@
 <?php
 
 /**
- * Add Plugins POST handler for a verified catalog install.
+ * Add Plugins and Add Themes POST handler for a verified catalog install or plugin update.
  *
  * Capability is checked before the nonce. Failure notices are fixed sentences
- * and never include the raw installer code.
+ * and never include the raw installer code. Theme updates are not an action.
  *
  * @package AgoraPress
  */
@@ -12,7 +12,7 @@
 declare(strict_types=1);
 
 /**
- * Request gate for installing one catalog plugin from the Add Plugins screen.
+ * Request gate for installing a catalog plugin or theme, or updating a plugin.
  */
 final class AP_Admin_Ext_Action
 {
@@ -37,10 +37,10 @@ final class AP_Admin_Ext_Action
     ];
 
     /**
-     * Accept or refuse one install POST.
+     * Accept or refuse one install or plugin-update POST.
      *
-     * Ignored unless the method is POST and ap_ext_action is install.
-     * A bad type or slug is refused before the capability check.
+     * Ignored unless the method is POST and ap_ext_action is install or update.
+     * A bad type or slug, or a theme update, is refused before the capability check.
      *
      * @param array<string, mixed> $post
      * @param array<string, mixed> $catalog
@@ -63,17 +63,18 @@ final class AP_Admin_Ext_Action
         array $opts = []
     ): array {
         $action = self::field($post, 'ap_ext_action');
-        if (strtoupper($method) !== 'POST' || !in_array($action, ['install'], true)) {
+        if (strtoupper($method) !== 'POST' || !in_array($action, ['install', 'update'], true)) {
             return self::outcome(false, 'ignored', '', '');
         }
 
         $type = self::field($post, 'ext_type');
         $slug = self::field($post, 'ext_slug');
-        if (!self::shapeOk($type, $slug, $opts)) {
+        if (!self::shapeOk($type, $slug, $opts) || ($action === 'update' && $type !== 'plugin')) {
             return self::outcome(true, 'bad_request', self::NOTICE_BAD_REQUEST, 'error');
         }
 
-        if (!AP_Admin::userCan($userId, 'install_plugins', null, $db)) {
+        $cap = $type === 'theme' ? 'install_themes' : 'install_plugins';
+        if (!AP_Admin::userCan($userId, $cap, null, $db)) {
             return self::outcome(true, 'forbidden', self::NOTICE_FORBIDDEN, 'error');
         }
 
@@ -82,14 +83,30 @@ final class AP_Admin_Ext_Action
             return self::outcome(true, 'bad_nonce', self::NOTICE_BAD_NONCE, 'error');
         }
 
-        $result = AP_Ext_Installer::install($type, $slug, $catalog, $transport, $opts);
+        $result = $action === 'update'
+            ? AP_Ext_Installer::update($type, $slug, $catalog, $transport, $opts)
+            : AP_Ext_Installer::install($type, $slug, $catalog, $transport, $opts);
         if (($result['ok'] ?? false) !== true) {
             $code = isset($result['code']) && is_string($result['code']) ? $result['code'] : '';
 
-            return self::outcome(true, 'failed', self::failureNotice($code, $type), 'error');
+            return self::outcome(
+                true,
+                'failed',
+                self::failureNotice($code, $type, $action === 'update'),
+                'error'
+            );
         }
 
-        return self::outcome(true, 'installed', '', 'success', self::successQuery($catalog, $type, $slug, $result));
+        $status = $action === 'update' ? 'updated' : 'installed';
+        $message = $action === 'update' ? 'ext_updated' : 'ext_installed';
+
+        return self::outcome(
+            true,
+            $status,
+            '',
+            'success',
+            self::successQuery($catalog, $type, $slug, $result, $message)
+        );
     }
 
     /**
@@ -99,17 +116,24 @@ final class AP_Admin_Ext_Action
      */
     public static function successNotice(array $query): string
     {
-        if (self::field($query, 'message') !== 'ext_installed') {
-            return '';
-        }
-
+        $message = self::field($query, 'message');
+        $type = self::field($query, 'ext_type');
         $name = self::clip(self::strip($query, 'ext_name', '/[^\x20-\x7E]/'), 60);
         $version = self::clip(self::strip($query, 'ext_version', '/[^0-9A-Za-z.+-]/'), 30);
         if ($name === '' || $version === '') {
             return '';
         }
+        if ($message === 'ext_installed' && $type === 'plugin') {
+            return 'Installed ' . $name . ' ' . $version . '. Activate it on the Installed Plugins screen.';
+        }
+        if ($message === 'ext_installed' && $type === 'theme') {
+            return 'Installed ' . $name . ' ' . $version . '. Activate it on the Themes screen.';
+        }
+        if ($message === 'ext_updated' && $type === 'plugin') {
+            return 'Updated ' . $name . ' to ' . $version . '. The previous version was kept as a backup.';
+        }
 
-        return 'Installed ' . $name . ' ' . $version . '. Activate it on the Installed Plugins screen.';
+        return '';
     }
 
     /**
@@ -117,7 +141,7 @@ final class AP_Admin_Ext_Action
      */
     private static function shapeOk(string $type, string $slug, array $opts): bool
     {
-        if ($type !== 'plugin' || preg_match('/^[a-z0-9][a-z0-9-]{0,63}$/', $slug) !== 1) {
+        if (($type !== 'plugin' && $type !== 'theme') || preg_match('/^[a-z0-9][a-z0-9-]{0,63}$/', $slug) !== 1) {
             return false;
         }
         $only = $opts['only_type'] ?? '';
@@ -130,8 +154,13 @@ final class AP_Admin_Ext_Action
      * @param array<string, mixed> $result
      * @return array<string, string>
      */
-    private static function successQuery(array $catalog, string $type, string $slug, array $result): array
-    {
+    private static function successQuery(
+        array $catalog,
+        string $type,
+        string $slug,
+        array $result,
+        string $message
+    ): array {
         $entry = AP_Ext_Catalog::find($catalog, $type, $slug);
         $name = $slug;
         if (is_array($entry) && isset($entry['name']) && is_string($entry['name']) && $entry['name'] !== '') {
@@ -140,19 +169,22 @@ final class AP_Admin_Ext_Action
         $version = isset($result['version']) && is_scalar($result['version']) ? (string) $result['version'] : '';
 
         return [
-            'message' => 'ext_installed',
+            'message' => $message,
             'ext_type' => $type,
             'ext_name' => $name,
             'ext_version' => $version,
         ];
     }
 
-    private static function failureNotice(string $code, string $type): string
+    private static function failureNotice(string $code, string $type, bool $update): string
     {
         $fixed = [
             'not_in_catalog' => 'That extension is not in the catalog.',
             'incompatible' => 'That extension needs a newer AgoraPress.',
             'already_installed' => 'That extension is already installed.',
+            'not_installed' => 'That extension is not installed.',
+            'not_newer' => 'That extension is already up to date.',
+            'protected_slug' => 'That name is reserved. Nothing was changed.',
             'catalog_too_old' => 'The catalog is too old to install from. Try again after it refreshes.',
             'busy' => 'Another install is running. Try again in a minute.',
             'lock_failed' => 'The content folder is not writable. Nothing was changed.',
@@ -161,10 +193,14 @@ final class AP_Admin_Ext_Action
             return $fixed[$code];
         }
         if (in_array($code, self::SIGNATURE_CODES, true)) {
-            return 'The download failed its signature check and was not installed.';
+            return $update
+                ? 'The download failed its signature check. Nothing was changed.'
+                : 'The download failed its signature check and was not installed.';
         }
         if ($code === 'network' || $code === 'too_large' || str_starts_with($code, 'http_')) {
-            return 'The download could not be fetched. Nothing was installed.';
+            return $update
+                ? 'The download could not be fetched. Nothing was changed.'
+                : 'The download could not be fetched. Nothing was installed.';
         }
         if (str_starts_with($code, 'install_')) {
             return 'The ' . $type . ' could not be installed. Nothing was changed.';

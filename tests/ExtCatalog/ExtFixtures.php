@@ -38,15 +38,19 @@ trait ExtFixtures
     {
         $this->root = dirname(__DIR__, 2);
         $this->fx = $this->root . '/tests/ExtCatalog/fixtures';
-        foreach (['version', 'class-ap-db', 'class-ap-migrator', 'class-ap-options', 'class-ap-user',
+        foreach (
+            ['version', 'class-ap-db', 'class-ap-migrator', 'class-ap-options', 'class-ap-user',
             'class-ap-session', 'class-ap-roles', 'class-ap-nonce', 'class-ap-plugin', 'class-ap-theme',
             'class-ap-plugin-install-result', 'class-ap-plugin-installer', 'class-ap-theme-installer',
-            'functions', 'hooks', 'class-ap-minisign', 'class-ap-ext-http', 'class-ap-ext-catalog'] as $f) {
+            'functions', 'hooks', 'class-ap-minisign', 'class-ap-ext-http', 'class-ap-ext-catalog'] as $f
+        ) {
             require_once $this->root . '/ap-includes/' . $f . '.php';
         }
         require_once $this->root . '/ap-admin/includes/class-ap-admin.php';
-        foreach (['AP_NONCE_KEY' => 'test-nonce-key-', 'AP_NONCE_SALT' => 'test-nonce-salt-',
-            'AP_LOGGED_IN_KEY' => 'test-logged-in-key-', 'AP_LOGGED_IN_SALT' => 'test-logged-in-salt-'] as $const => $prefix) {
+        foreach (
+            ['AP_NONCE_KEY' => 'test-nonce-key-', 'AP_NONCE_SALT' => 'test-nonce-salt-',
+            'AP_LOGGED_IN_KEY' => 'test-logged-in-key-', 'AP_LOGGED_IN_SALT' => 'test-logged-in-salt-'] as $const => $prefix
+        ) {
             if (!defined($const)) {
                 define($const, $prefix . str_repeat('x', 32));
             }

@@ -57,8 +57,10 @@ final class ExtCatalogParseTest extends TestCase
         $this->assertSame('plugin', $buttons['type']);
         $this->assertSame('0.4.0-beta', $buttons['requires']);
         $this->assertSame(18099, $buttons['size']);
-        foreach (['slug', 'name', 'version', 'description', 'requires', 'license', 'type', 'download_url',
-            'signature_url', 'sha256', 'size', 'signature', 'signature_trusted_comment'] as $key) {
+        foreach (
+            ['slug', 'name', 'version', 'description', 'requires', 'license', 'type', 'download_url',
+            'signature_url', 'sha256', 'size', 'signature', 'signature_trusted_comment'] as $key
+        ) {
             $this->assertArrayHasKey($key, $buttons);
         }
     }

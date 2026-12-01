@@ -30,8 +30,10 @@ final class ExtCatalogStoreTest extends TestCase
     {
         $root = dirname(__DIR__, 2);
         $this->fx = $root . '/tests/ExtCatalog/fixtures';
-        foreach (['version', 'class-ap-db', 'class-ap-migrator', 'class-ap-options', 'class-ap-minisign',
-            'class-ap-ext-http', 'class-ap-ext-catalog'] as $f) {
+        foreach (
+            ['version', 'class-ap-db', 'class-ap-migrator', 'class-ap-options', 'class-ap-minisign',
+            'class-ap-ext-http', 'class-ap-ext-catalog'] as $f
+        ) {
             require_once $root . '/ap-includes/' . $f . '.php';
         }
         $path = $root . '/ap-includes/class-ap-ext-catalog-store.php';

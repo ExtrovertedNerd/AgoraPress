@@ -67,8 +67,15 @@ final class AdminExtThemeActionTest extends TestCase
         $catalog = ['ok' => true, 'plugins' => [], 'themes' => [$entry]];
         $transport = $this->serveFiles([$entry['download_url'] => 'test-theme-' . $version . '.zip', $entry['signature_url'] => 'test-theme-' . $version . '.zip.minisig']);
 
-        return AP_Admin_Ext_Action::handle('POST', $post, $userId, $this->db, $catalog, $transport,
-            ['content_dir' => $this->contentDir, 'tmp_dir' => $this->work . '/tmp', 'pub_key' => $this->testPub()]);
+        return AP_Admin_Ext_Action::handle(
+            'POST',
+            $post,
+            $userId,
+            $this->db,
+            $catalog,
+            $transport,
+            ['content_dir' => $this->contentDir, 'tmp_dir' => $this->work . '/tmp', 'pub_key' => $this->testPub()]
+        );
     }
 
     public function testAdministratorInstallsATheme(): void

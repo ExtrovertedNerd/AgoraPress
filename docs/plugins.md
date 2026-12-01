@@ -4,7 +4,7 @@ This is the **plugin integrator guide** for AgoraPress **`0.3.13-beta`** (schema
 
 Plugins extend AgoraPress via headers, activation hooks, and the [hook system](hooks.md). Layout and headers are deliberately familiar to classic WordPress plugin authors. Operator screens: [admin.md](admin.md). Shell verbs: [cli.md](cli.md). REST registration: [rest.md](rest.md).
 
-There is **no** `php ap-cli plugin install` verb, **no** plugin directory, and **no** paid marketplace in core.
+There is **no** `php ap-cli plugin install` verb and **no** paid marketplace in core. Official plugins install from [Add Plugins](admin.md#add-plugins-and-add-themes).
 
 **Source:** `ap-includes/class-ap-plugin.php`  
 **Procedural API:** `ap-includes/functions.php`  

@@ -47,6 +47,7 @@ header data.
 |---------|------------------------|--------------|
 | `version.json` | `AgoraPress/{AP_VERSION} (VersionCheck; no-site-id)` | GET, `Accept: application/json` |
 | Package zip | `AgoraPress/{AP_VERSION} (CoreUpdater; no-site-id)` | GET, `Accept: application/zip, …` |
+| `catalog.json` and `catalog.json.minisig` | `AgoraPress/{AP_VERSION} (ExtCatalog; no-site-id)` | GET from host `raw.githubusercontent.com`, path `ExtrovertedNerd/AgoraPress-Extensions`, file `catalog.json`, no site identity |
 
 Default endpoint:
 
@@ -454,6 +455,27 @@ you host a private mirror, change those fields before serving the JSON
    `ap-content/uploads/.htaccess` (`ap-content/uploads/.htaccess.ap-new`).
    Review `.htaccess.ap-new` when the success notice says the package copy
    was not installed.
+
+---
+
+## Official extension catalog: freshness and release checklist
+
+The signed catalog is cached for 12 hours (`AP_Ext_Catalog_Store::TTL_SECONDS`).
+A saved catalog older than 7 days is too old to install from until a refresh
+succeeds. A failed fetch waits 10 minutes (`BACKOFF_SECONDS`) before the next
+try.
+
+`ext_catalog_high_water` stores the newest `generated_at` and the catalog
+sha256. An older `generated_at`, or the same timestamp with a different hash,
+is `catalog_rollback` and is ignored. `AP_Ext_Catalog::MIN_GENERATED_AT` is
+the oldest `generated_at` core will accept.
+
+Do this at every core release:
+
+- Publish the newest catalog, not an older file.
+- Never revert catalog.json to a previous `generated_at`.
+- Editors re-sign through the release tool so the trusted comment matches `generated_at`.
+- Ship the re-signed timestamp file with that catalog.
 
 ---
 

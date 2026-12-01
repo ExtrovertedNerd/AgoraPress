@@ -4,12 +4,17 @@ Notable changes to AgoraPress. Format: [Keep a Changelog](https://keepachangelog
 Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 Core version: `AP_VERSION` in `ap-includes/version.php` (currently **0.4.1-beta**).
+The previous package line is (currently **0.4.0-beta**).
 
 Older releases (**0.3.11-beta** through **0.3.9-beta**, and **0.3.8-beta** through **0.2.0-beta**) are in [CHANGELOG-archive.md](CHANGELOG-archive.md).
 
 ## [Unreleased]
 
 ### Added
+
+- Add Plugins and Add Themes install a signed catalog extension after its
+  signature check. Installing never activates the extension. Theme updates
+  from the catalog are not offered yet.
 
 ### Changed
 

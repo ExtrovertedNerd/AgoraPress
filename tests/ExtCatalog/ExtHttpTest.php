@@ -39,15 +39,18 @@ final class ExtHttpTest extends TestCase
 
     public function testUrlAllowedAcceptsRepoFilesOnly(): void
     {
-        foreach ([
+        foreach (
+            [
             self::BASE . 'catalog.json',
             self::BASE . 'plugins/ap-buttons/releases/ap-buttons-0.1.0.zip',
             self::BASE . 'plugins/ap-buttons/releases/ap-buttons-0.1.0.zip.minisig',
             self::BASE . 'themes/cedar/releases/cedar-1.0.0.zip',
-        ] as $url) {
+            ] as $url
+        ) {
             $this->assertTrue(AP_Ext_Http::urlAllowed($url), $url);
         }
-        foreach ([
+        foreach (
+            [
             'http://raw.githubusercontent.com/ExtrovertedNerd/AgoraPress-Extensions/master/catalog.json',
             'https://github.com/ExtrovertedNerd/AgoraPress-Extensions/raw/master/catalog.json',
             'https://raw.githubusercontent.com.evil.example/ExtrovertedNerd/AgoraPress-Extensions/master/x.zip',
@@ -68,7 +71,8 @@ final class ExtHttpTest extends TestCase
             'http://raw.githubusercontent.com/ExtrovertedNerd/AgoraPress-Extensions/master/x.zip',
             'file:///etc/passwd',
             '',
-        ] as $url) {
+            ] as $url
+        ) {
             $this->assertFalse(AP_Ext_Http::urlAllowed($url), $url);
         }
     }

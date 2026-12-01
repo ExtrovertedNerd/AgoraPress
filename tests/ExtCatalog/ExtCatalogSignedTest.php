@@ -64,11 +64,13 @@ final class ExtCatalogSignedTest extends TestCase
 
     public function testJsonWithoutAGeneratedAtStringIsAMismatch(): void
     {
-        foreach ([
+        foreach (
+            [
             '{"catalog_version":1,"plugins":[],"themes":[]}',
             '{"catalog_version":1,"generated_at":20261201,"plugins":[],"themes":[]}',
             '{"catalog_version":1,"generated_at":"","plugins":[],"themes":[]}',
-        ] as $raw) {
+            ] as $raw
+        ) {
             $r = $this->parseWith(self::GEN, null, $raw);
             $this->assertFalse($r['ok'], $raw);
             $this->assertSame('generated_at_mismatch', $r['error'], $raw);
@@ -77,7 +79,8 @@ final class ExtCatalogSignedTest extends TestCase
 
     public function testLooseCommentsAreRefusedAsWrongScope(): void
     {
-        foreach ([
+        foreach (
+            [
             'catalog.json',
             'catalog.json generated_at:',
             'catalog.json generated_at:' . self::GEN . ' extra',
@@ -86,7 +89,8 @@ final class ExtCatalogSignedTest extends TestCase
             'catalog.json generated_at:2026-12-01T10:00:00+00:00',
             'catalog.json generated_at:2026-12-01T10:00:00Z' . "\t",
             'ap-buttons-0.1.0.zip sha256:' . str_repeat('a', 64) . ' source:abc',
-        ] as $comment) {
+            ] as $comment
+        ) {
             $r = $this->parseWith(self::GEN, $comment);
             $this->assertFalse($r['ok'], $comment);
             $this->assertSame('wrong_signature_scope', $r['error'], $comment);

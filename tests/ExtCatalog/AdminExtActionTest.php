@@ -170,16 +170,28 @@ final class AdminExtActionTest extends TestCase
     public function testSignatureAndNetworkFailuresHaveTheirOwnWording(): void
     {
         $entry = AP_Ext_Catalog::find($this->catalog, 'plugin', 'ap-buttons') ?? [];
-        $tampered = AP_Admin_Ext_Action::handle('POST', $this->post(), $this->adminId, $this->db, $this->catalog,
+        $tampered = AP_Admin_Ext_Action::handle(
+            'POST',
+            $this->post(),
+            $this->adminId,
+            $this->db,
+            $this->catalog,
             $this->serveFiles($this->realReleaseMap($entry, 'ap-buttons-0.1.0-tampered.zip')),
-            ['plugins_root' => $this->pluginsRoot, 'content_dir' => $this->contentDir, 'tmp_dir' => $this->work . '/tmp']);
+            ['plugins_root' => $this->pluginsRoot, 'content_dir' => $this->contentDir, 'tmp_dir' => $this->work . '/tmp']
+        );
         $this->assertSame('failed', $tampered['status']);
         $this->assertSame('The download failed its signature check and was not installed.', $tampered['notice']);
         $this->assertStringNotContainsString('sha256', $tampered['notice']);
 
-        $down = AP_Admin_Ext_Action::handle('POST', $this->post(), $this->adminId, $this->db, $this->catalog,
+        $down = AP_Admin_Ext_Action::handle(
+            'POST',
+            $this->post(),
+            $this->adminId,
+            $this->db,
+            $this->catalog,
             static fn (string $u, array $o): array => ['status' => 0, 'body' => '', 'error' => 'x'],
-            ['plugins_root' => $this->pluginsRoot, 'content_dir' => $this->contentDir, 'tmp_dir' => $this->work . '/tmp']);
+            ['plugins_root' => $this->pluginsRoot, 'content_dir' => $this->contentDir, 'tmp_dir' => $this->work . '/tmp']
+        );
         $this->assertSame('The download could not be fetched. Nothing was installed.', $down['notice']);
         $this->assertDirectoryDoesNotExist($this->pluginsRoot . '/ap-buttons');
     }

@@ -37,10 +37,12 @@ final class ExtCatalogDocsTest extends TestCase
         $this->assertStringContainsString("\n## Add Plugins and Add Themes\n", $t);
         $section = substr($t, (int) strpos($t, "\n## Add Plugins and Add Themes\n"));
         $section = explode("\n---\n", $section)[0];
-        foreach (['plugin-install.php', 'theme-install.php', 'install_plugins', 'install_themes',
+        foreach (
+            ['plugin-install.php', 'theme-install.php', 'install_plugins', 'install_themes',
             'ExtrovertedNerd/AgoraPress-Extensions', 'minisign', 'sodium', 'ext-install_plugin_', 'ext-update_plugin_',
             'never activates', 'Private extensions', 'ap-includes/class-ap-ext-installer.php',
-            'ext_catalog_high_water', 'generated_at', '7 days', '10 minutes'] as $needle) {
+            'ext_catalog_high_water', 'generated_at', '7 days', '10 minutes'] as $needle
+        ) {
             $this->assertStringContainsString($needle, $section, 'admin.md section must mention ' . $needle);
         }
     }
