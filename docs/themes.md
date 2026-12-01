@@ -6,6 +6,11 @@ AgoraPress themes are **pure PHP templates** with a classic WordPress-inspired h
 
 Official themes install and update from Add Themes (`/ap-admin/theme-install.php`). See [Add Plugins and Add Themes](admin.md#add-plugins-and-add-themes). Installing never activates the theme. An update never activates or switches the active theme. The previous version is kept as a backup under `.ap-theme-backups`.
 
+Themes shows an **Update available** badge and a **View update** link to the
+official catalog card (`theme-install.php?s={slug}#ap-ext-{slug}`) when a
+newer signed version is listed. The `agora` theme is not badged. That screen
+does not post the update. See [Add Plugins and Add Themes](admin.md#add-plugins-and-add-themes).
+
 **Source:** `ap-includes/class-ap-theme.php`, `template-tags.php`, `class-ap-assets.php`, `theme-compat/comments.php`, `ap-includes/css/ap-spoiler.css`  
 **Default theme:** `ap-content/themes/agora/`
 

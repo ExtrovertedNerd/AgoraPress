@@ -5,6 +5,9 @@
  *
  * Accepts classic WordPress theme packages (.zip with style.css + Theme Name).
  * Block / FSE themes are rejected by the installer (compatibility layer scope).
+ * A newer official catalog version adds an Update available badge and a
+ * View update link when the user can install themes. The agora theme is
+ * never badged. This screen does not post a catalog update.
  *
  * @package AgoraPress
  */
@@ -12,6 +15,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/admin-bootstrap.php';
+require_once __DIR__ . '/includes/class-ap-admin-ext-browse.php';
 
 AP_Admin::requireCapability('switch_themes');
 
@@ -249,6 +253,9 @@ require __DIR__ . '/admin-header.php';
                     <?php if ($isActive) : ?>
                         <span class="ap-badge ap-badge--success">Active</span>
                     <?php endif; ?>
+                    <?php
+                    echo AP_Admin_Ext_Browse::updateBadge('theme', (string) $slug, $userId, $db);
+                    ?>
                 </h2>
                 <p class="ap-meta" style="margin:0 0 0.5rem;">
                     <code><?php echo ap_esc_html($slug); ?></code>

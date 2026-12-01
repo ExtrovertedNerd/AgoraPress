@@ -1,10 +1,10 @@
 <?php
 
 /**
- * Add Plugins and Add Themes POST handler for a verified catalog install or update.
+ * Add Plugins and Add Themes POST handler for a verified catalog install, update, or refresh.
  *
  * Capability is checked before the nonce. Failure notices are fixed sentences
- * and never include the raw installer code.
+ * and never include the raw installer or catalog code.
  *
  * @package AgoraPress
  */
@@ -12,7 +12,7 @@
 declare(strict_types=1);
 
 /**
- * Request gate for installing or updating a catalog plugin or theme.
+ * Request gate for installing, updating, or refreshing a catalog plugin or theme.
  */
 final class AP_Admin_Ext_Action
 {
@@ -21,6 +21,13 @@ final class AP_Admin_Ext_Action
     public const NOTICE_FORBIDDEN = 'You do not have permission to install extensions.';
 
     public const NOTICE_BAD_NONCE = 'Security check failed. Please try again.';
+
+    public const NOTICE_REFRESH_FAILED = 'The catalog could not be refreshed.';
+
+    public const NOTICE_BACKOFF =
+        'The catalog was checked recently after a failed refresh. Try again in a few minutes.';
+
+    private const REFRESH_NONCE = 'ext-refresh-catalog';
 
     private const SIGNATURE_CODES = [
         'sha256_mismatch',
@@ -111,6 +118,84 @@ final class AP_Admin_Ext_Action
     }
 
     /**
+     * Accept or refuse a Refresh catalog POST.
+     *
+     * Ignored unless the method is POST and ap_ext_action is refresh. handle()
+     * does not call this. The install cap for the screen (only_type, else
+     * ext_type) is checked before the nonce. A catalog still inside the
+     * backoff window is not fetched.
+     *
+     * @param array<string, mixed> $post
+     * @param array<string, mixed> $opts only_type, now, and pub_key.
+     * @return array{
+     *   handled: bool,
+     *   status: string,
+     *   notice: string,
+     *   notice_type: string,
+     *   redirect_query: array<string, string>|null,
+     *   load: array<string, mixed>|null
+     * }
+     */
+    public static function handleRefresh(
+        string $method,
+        array $post,
+        int $userId,
+        ?AP_DB $db,
+        ?callable $transport = null,
+        array $opts = []
+    ): array {
+        if (strtoupper($method) !== 'POST' || self::field($post, 'ap_ext_action') !== 'refresh') {
+            return self::refreshOutcome(false, 'ignored', '', '');
+        }
+
+        $type = self::refreshType($post, $opts);
+        if ($type === '') {
+            return self::refreshOutcome(true, 'bad_request', self::NOTICE_BAD_REQUEST, 'error');
+        }
+
+        $cap = $type === 'theme' ? 'install_themes' : 'install_plugins';
+        if (!AP_Admin::userCan($userId, $cap, null, $db)) {
+            return self::refreshOutcome(true, 'forbidden', self::NOTICE_FORBIDDEN, 'error');
+        }
+
+        if (!ap_check_nonce(self::field($post, '_ap_nonce'), self::REFRESH_NONCE, $userId)) {
+            return self::refreshOutcome(true, 'bad_nonce', self::NOTICE_BAD_NONCE, 'error');
+        }
+
+        $now = isset($opts['now']) && is_int($opts['now']) ? $opts['now'] : null;
+        $pub = isset($opts['pub_key']) && is_string($opts['pub_key']) && $opts['pub_key'] !== ''
+            ? $opts['pub_key']
+            : null;
+        $result = AP_Ext_Catalog_Store::refresh($db, $transport, $now, $pub);
+        $error = isset($result['error']) && is_string($result['error']) ? $result['error'] : '';
+        if ($error === 'backoff') {
+            return self::refreshOutcome(
+                true,
+                'backoff',
+                self::NOTICE_BACKOFF,
+                'warning',
+                null,
+                $result
+            );
+        }
+        if (($result['ok'] ?? false) === true && $error === '') {
+            return self::refreshOutcome(
+                true,
+                'refreshed',
+                '',
+                'success',
+                ['message' => 'ext_catalog_refreshed'],
+                $result
+            );
+        }
+        if (($result['ok'] ?? false) === true) {
+            return self::refreshOutcome(true, 'stale', '', '', null, $result);
+        }
+
+        return self::refreshOutcome(true, 'failed', self::NOTICE_REFRESH_FAILED, 'error', null, $result);
+    }
+
+    /**
      * Success sentence built from the redirect query. The caller escapes it.
      *
      * @param array<string, mixed> $query
@@ -118,6 +203,9 @@ final class AP_Admin_Ext_Action
     public static function successNotice(array $query): string
     {
         $message = self::field($query, 'message');
+        if ($message === 'ext_catalog_refreshed') {
+            return 'The catalog was refreshed.';
+        }
         $type = self::field($query, 'ext_type');
         $name = self::clip(self::strip($query, 'ext_name', '/[^\x20-\x7E]/'), 60);
         $version = self::clip(self::strip($query, 'ext_version', '/[^0-9A-Za-z.+-]/'), 30);
@@ -135,6 +223,31 @@ final class AP_Admin_Ext_Action
         }
 
         return '';
+    }
+
+    /**
+     * Screen type for a refresh. only_type pins the screen. A posted ext_type
+     * that disagrees is refused. An empty result is a bad request.
+     *
+     * @param array<string, mixed> $post
+     * @param array<string, mixed> $opts
+     */
+    private static function refreshType(array $post, array $opts): string
+    {
+        $only = $opts['only_type'] ?? '';
+        if (!is_string($only)) {
+            $only = '';
+        }
+        $posted = self::field($post, 'ext_type');
+        if ($only !== '' && $posted !== '' && $posted !== $only) {
+            return '';
+        }
+        $type = $only !== '' ? $only : $posted;
+        if ($type !== 'plugin' && $type !== 'theme') {
+            return '';
+        }
+
+        return $type;
     }
 
     /**
@@ -261,5 +374,31 @@ final class AP_Admin_Ext_Action
             'notice_type' => $noticeType,
             'redirect_query' => $redirect,
         ];
+    }
+
+    /**
+     * @param array<string, string>|null $redirect
+     * @param array<string, mixed>|null $load
+     * @return array{
+     *   handled: bool,
+     *   status: string,
+     *   notice: string,
+     *   notice_type: string,
+     *   redirect_query: array<string, string>|null,
+     *   load: array<string, mixed>|null
+     * }
+     */
+    private static function refreshOutcome(
+        bool $handled,
+        string $status,
+        string $notice,
+        string $noticeType,
+        ?array $redirect = null,
+        ?array $load = null
+    ): array {
+        $row = self::outcome($handled, $status, $notice, $noticeType, $redirect);
+        $row['load'] = $load;
+
+        return $row;
     }
 }

@@ -18,10 +18,31 @@ AP_Admin::consumeQueryNotice();
 
 $userId = ap_get_current_user_id();
 $db = ap_db();
+$method = (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET');
+
+$extRefresh = AP_Admin_Ext_Action::handleRefresh(
+    $method,
+    $_POST,
+    $userId,
+    $db,
+    null,
+    ['only_type' => 'plugin']
+);
+if ($extRefresh['handled']) {
+    if ($extRefresh['redirect_query'] !== null) {
+        AP_Admin::redirect(AP_Admin::url('plugin-install.php', $extRefresh['redirect_query']));
+    }
+    if ($extRefresh['notice'] !== '') {
+        AP_Admin::addNotice($extRefresh['notice'], $extRefresh['notice_type']);
+    }
+}
 
 $load = AP_Ext_Catalog_Store::load($db);
+if ($extRefresh['status'] === 'stale' && is_array($extRefresh['load'] ?? null)) {
+    $load = $extRefresh['load'];
+}
 $extInstall = AP_Admin_Ext_Action::handle(
-    (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'),
+    $method,
     $_POST,
     $userId,
     $db,
@@ -42,6 +63,10 @@ if ($extInstalled !== '') {
     AP_Admin::addNotice($extInstalled, 'success');
 }
 $rows = AP_Ext_Browse::rows($load['plugins'], AP_Plugin_Installer::listInstalled(), AP_VERSION);
+$search = AP_Admin_Ext_Browse::querySearch($_GET['s'] ?? null);
+$tag = AP_Admin_Ext_Browse::queryTag($_GET['tag'] ?? null);
+$tags = AP_Ext_Browse::availableTags($rows);
+$rows = AP_Ext_Browse::filter($rows, $search, $tag);
 
 $ap_admin_title = 'Add Plugins';
 $ap_admin_screen = 'plugin-install';
@@ -54,6 +79,11 @@ require __DIR__ . '/admin-header.php';
 </p>
 <?php
 echo AP_Admin_Ext_Browse::statusNotice($load);
-echo AP_Admin_Ext_Browse::render('plugin', $rows, $userId, $db);
+echo AP_Admin_Ext_Browse::render('plugin', $rows, $userId, $db, [
+    'search' => $search,
+    'tag' => $tag,
+    'tags' => $tags,
+    'fetched_at' => (int) ($load['fetched_at'] ?? 0),
+]);
 ?>
 <?php require __DIR__ . '/admin-footer.php'; ?>

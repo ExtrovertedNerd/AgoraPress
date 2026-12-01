@@ -15,6 +15,9 @@
  * When a backup exists, {@see AP_Admin_Plugin_Restore} adds a POST
  * "Restore previous version" action. That action requires `install_plugins`
  * and a nonce bound to the plugin slug.
+ * A newer official catalog version adds an Update available badge and a
+ * View update link in the Status cell when the user can install plugins.
+ * Must-use plugins are not badged. This screen does not post an update.
  *
  * @package AgoraPress
  */
@@ -24,6 +27,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/admin-bootstrap.php';
 require_once __DIR__ . '/includes/class-ap-admin-plugin-upload.php';
 require_once __DIR__ . '/includes/class-ap-admin-plugin-restore.php';
+require_once __DIR__ . '/includes/class-ap-admin-ext-browse.php';
 
 AP_Admin::requireCapability('activate_plugins');
 
@@ -258,6 +262,14 @@ echo AP_Admin_Plugin_Upload::render($userId, $db, $overwriteConfirm);
                             <?php else : ?>
                                 <span class="ap-badge">Inactive</span>
                             <?php endif; ?>
+                            <?php
+                            echo AP_Admin_Ext_Browse::updateBadge(
+                                'plugin',
+                                AP_Plugin_Installer::slugFromBasename((string) $file),
+                                $userId,
+                                $db
+                            );
+                            ?>
                         </td>
                         <td class="ap-plugin-actions">
                             <a class="button button-small" href="<?php echo ap_esc_url($actionUrl); ?>">

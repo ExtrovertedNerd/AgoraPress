@@ -498,6 +498,21 @@ stores the newest `generated_at` and the catalog sha256. A saved catalog
 older than 7 days is too old to install from. A failed refresh waits
 10 minutes before the next try.
 
+**Refresh catalog** posts nonce `ext-refresh-catalog`. It skips the 12-hour
+cache. A manual refresh still waits those 10 minutes after a failed try, and
+sends no new request while that backoff applies. The notice is: The catalog
+was checked recently after a failed refresh. Try again in a few minutes. A
+successful refresh says: The catalog was refreshed. When a fetch time is
+known, the screen shows Last checked as `Y-m-d H:i` UTC. Otherwise it says:
+The catalog has not been fetched yet.
+
+Search is the query `s` (trimmed, at most 100 characters) against the name,
+slug, description, and tag slugs. The tag filter is the query `tag` (one tag
+slug). Both are GET parameters on these two screens. An empty query `s` or
+an empty query `tag` leaves that filter off. A search or tag with no rows
+keeps the toolbar and says `No plugins match that search.` or
+`No themes match that search.`
+
 Install posts nonce `ext-install_plugin_{slug}` or `ext-install_theme_{slug}`.
 A newer official plugin posts nonce `ext-update_plugin_{slug}`.
 A newer official theme posts nonce `ext-update_theme_{slug}`.
@@ -506,6 +521,13 @@ download hash and signature, then calls the existing plugin or theme
 installer. That install never activates the extension. Activate a plugin on
 Installed Plugins and a theme on Themes. A theme update never switches the
 active theme. The previous theme is kept under `.ap-theme-backups`.
+
+Installed Plugins and Themes show an Update available badge and a View update
+link to the official catalog card (`plugin-install.php?s={slug}#ap-ext-{slug}`
+or `theme-install.php?s={slug}#ap-ext-{slug}`) when a newer signed version is
+listed, the catalog loaded and is not older than 7 days, and the user can
+install that type. Must-use plugins and the `agora` theme are not badged.
+Those screens do not post the update.
 
 Private extensions are not in this catalog. Install those from the zip
 upload on Installed Plugins or Themes.

@@ -165,6 +165,68 @@ final class AP_Ext_Catalog_Store
     }
 
     /**
+     * Bypass the 12-hour TTL. A failed attempt still inside the backoff window
+     * makes no HTTP call and leaves the cache and last-attempt option unchanged.
+     *
+     * @return array{ok: bool, error: string, stale: bool, too_old: bool, from_cache: bool, fetched_at: int, generated_at: string, plugins: list, themes: list, skipped: int}
+     */
+    public static function refresh(
+        ?AP_DB $db = null,
+        ?callable $transport = null,
+        ?int $now = null,
+        ?string $pubKeyB64 = null
+    ): array {
+        $now ??= time();
+        if (self::backoffApplies($db, $now)) {
+            return self::backoffResult($db, $now, $pubKeyB64);
+        }
+
+        return self::load($db, true, $transport, $now, $pubKeyB64);
+    }
+
+    private static function backoffApplies(?AP_DB $db, int $now): bool
+    {
+        $attempt = AP_Options::get(self::ATTEMPT_OPTION, false, $db);
+        if (!is_array($attempt) || !isset($attempt['at'], $attempt['error']) || !is_int($attempt['at'])) {
+            return false;
+        }
+
+        return $now >= $attempt['at'] && ($now - $attempt['at']) < self::BACKOFF_SECONDS;
+    }
+
+    /**
+     * @return array{ok: bool, error: string, stale: bool, too_old: bool, from_cache: bool, fetched_at: int, generated_at: string, plugins: list, themes: list, skipped: int}
+     */
+    private static function backoffResult(?AP_DB $db, int $now, ?string $pubKeyB64): array
+    {
+        $defaultResult = [
+            'ok' => false,
+            'error' => '',
+            'stale' => false,
+            'too_old' => false,
+            'from_cache' => false,
+            'fetched_at' => 0,
+            'generated_at' => '',
+            'plugins' => [],
+            'themes' => [],
+            'skipped' => 0,
+        ];
+        $cached = AP_Options::get(self::OPTION, false, $db);
+        $cacheParsed = null;
+        if (
+            is_array($cached) && isset($cached['fetched_at'], $cached['body'], $cached['minisig'])
+            && is_int($cached['fetched_at']) && is_string($cached['body']) && is_string($cached['minisig'])
+        ) {
+            $parsed = AP_Ext_Catalog::parse($cached['body'], $cached['minisig'], $pubKeyB64);
+            if ($parsed['ok']) {
+                $cacheParsed = $parsed;
+            }
+        }
+
+        return self::failOrStale($defaultResult, $cacheParsed, $cached, 'backoff', $now);
+    }
+
+    /**
      * @return array{ok: bool, body: string, error: string}
      */
     private static function doFetch(string $url, int $maxBytes, ?callable $transport): array

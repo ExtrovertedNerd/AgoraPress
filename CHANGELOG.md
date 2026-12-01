@@ -16,6 +16,8 @@ Older releases (**0.3.11-beta** through **0.3.9-beta**, and **0.3.8-beta** throu
   signature check. Installing never activates the extension.
 - Official theme updates from the signed catalog keep a restorable backup
   and never switch the active theme.
+- Search and tag filter, manual catalog refresh, and update-available links
+  on the installed Plugins and Themes screens.
 
 ### Changed
 

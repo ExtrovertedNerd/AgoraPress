@@ -106,8 +106,13 @@ final class AdminExtBrowseRenderTest extends TestCase
         $html = AP_Admin_Ext_Browse::render('theme', $rows, $adminId, $this->db);
         $this->assertStringContainsString('theme-install.php', $html);
         $this->assertStringContainsString('name="ext_type" value="theme"', $html);
-        $this->assertSame(1, preg_match('/name="_ap_nonce" value="([^"]+)"/', $html, $m));
-        $this->assertTrue(ap_check_nonce((string) $m[1], 'ext-install_theme_cedar', $adminId));
+        $this->assertGreaterThanOrEqual(1, preg_match_all('/name="_ap_nonce" value="([^"]+)"/', $html, $m));
+        $valid = static fn (string $action, int $uid): bool => array_reduce(
+            $m[1],
+            static fn (bool $carry, string $n): bool => $carry || ap_check_nonce($n, $action, $uid),
+            false
+        );
+        $this->assertTrue($valid('ext-install_theme_cedar', $adminId));
     }
 
     public function testEmptyStatesNameTheKind(): void

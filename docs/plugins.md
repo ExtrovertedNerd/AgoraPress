@@ -6,6 +6,11 @@ Plugins extend AgoraPress via headers, activation hooks, and the [hook system](h
 
 There is **no** `php ap-cli plugin install` verb and **no** paid marketplace in core. Official plugins install from [Add Plugins](admin.md#add-plugins-and-add-themes).
 
+Installed Plugins shows an **Update available** badge and a **View update**
+link to the official catalog card (`plugin-install.php?s={slug}#ap-ext-{slug}`)
+when a newer signed version is listed. That screen does not post the update.
+See [Add Plugins and Add Themes](admin.md#add-plugins-and-add-themes).
+
 **Source:** `ap-includes/class-ap-plugin.php`  
 **Procedural API:** `ap-includes/functions.php`  
 **Directories:** `ap-content/plugins/`, `ap-content/mu-plugins/`

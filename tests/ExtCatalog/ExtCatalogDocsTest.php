@@ -41,7 +41,9 @@ final class ExtCatalogDocsTest extends TestCase
             ['plugin-install.php', 'theme-install.php', 'install_plugins', 'install_themes',
             'ExtrovertedNerd/AgoraPress-Extensions', 'minisign', 'sodium', 'ext-install_plugin_', 'ext-update_plugin_',
             'never activates', 'Private extensions', 'ap-includes/class-ap-ext-installer.php',
-            'ext_catalog_high_water', 'generated_at', '7 days', '10 minutes'] as $needle
+            'ext_catalog_high_water', 'generated_at', '7 days', '10 minutes',
+            'Refresh catalog', 'ext-refresh-catalog', 'query `s`', 'query `tag`',
+            'Last checked', 'Update available', 'View update'] as $needle
         ) {
             $this->assertStringContainsString($needle, $section, 'admin.md section must mention ' . $needle);
         }
@@ -72,6 +74,9 @@ final class ExtCatalogDocsTest extends TestCase
         $this->assertStringNotContainsString('**no** plugin directory', $plugins);
         $this->assertStringContainsString('Add Plugins', $plugins);
         $this->assertStringContainsString('admin.md#add-plugins-and-add-themes', $plugins);
+        $this->assertStringContainsString('Update available', $plugins);
+        $this->assertStringContainsString('View update', $plugins);
+        $this->assertStringContainsString('plugin-install.php?s=', $plugins);
     }
 
     public function testThemesGuidePointsAtAddThemes(): void
@@ -80,6 +85,9 @@ final class ExtCatalogDocsTest extends TestCase
         $this->assertStringContainsString('Add Themes', $themes);
         $this->assertStringContainsString('theme-install.php', $themes);
         $this->assertStringContainsString('admin.md#add-plugins-and-add-themes', $themes);
+        $this->assertStringContainsString('Update available', $themes);
+        $this->assertStringContainsString('View update', $themes);
+        $this->assertStringContainsString('theme-install.php?s=', $themes);
     }
 
     public function testUpdatesGuideListsTheCatalogRequestInThePrivacyTable(): void
@@ -134,7 +142,15 @@ final class ExtCatalogDocsTest extends TestCase
         $this->assertStringContainsString('Add Plugins', $unreleased);
         $this->assertStringContainsString('Add Themes', $unreleased);
         $this->assertStringContainsString('signature', $unreleased);
+        $this->assertStringContainsString('Search and tag filter', $unreleased);
+        $this->assertStringContainsString('manual catalog refresh', $unreleased);
+        $this->assertStringContainsString('update-available', $unreleased);
         $this->assertSame(1, substr_count($t, '## [Unreleased]'));
+        $this->assertSame(1, substr_count($t, '## [0.4.1-beta]'));
+        $this->assertStringContainsString(
+            'Core version: `AP_VERSION` in `ap-includes/version.php` (currently **0.4.1-beta**).',
+            $t
+        );
         $this->assertStringContainsString('(currently **0.4.0-beta**)', $t, 'no version bump');
     }
 }

@@ -16,6 +16,8 @@ final class AP_Ext_Catalog
 
     private const VERSION_REGEX = '/\A\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?\z/';
     private const COMMENT_REGEX = '/\Acatalog\.json generated_at:(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z)\z/';
+    private const TAG_REGEX = '/\A[a-z0-9][a-z0-9-]{0,31}\z/';
+    private const MAX_TAGS = 16;
 
     /**
      * @return array{ok: bool, error: string, generated_at: string, plugins: array, themes: array, skipped: int}
@@ -174,6 +176,14 @@ final class AP_Ext_Catalog
             return false;
         }
 
+        // Optional tags and category never skip an entry. Invalid tag strings
+        // are dropped by entryTags(); anything it keeps must be a tag slug.
+        foreach (self::entryTags($e) as $tag) {
+            if (1 !== preg_match(self::TAG_REGEX, $tag)) {
+                return false;
+            }
+        }
+
         return true;
     }
 
@@ -189,8 +199,48 @@ final class AP_Ext_Catalog
             $out[$k] = is_string($e[$k] ?? null) ? $e[$k] : '';
         }
         $out['size'] = is_int($e['size'] ?? null) ? $e['size'] : 0;
+        $out['tags'] = self::entryTags($e);
 
         return $out;
+    }
+
+    /**
+     * Optional tags in listed order, with a valid category slug folded in.
+     *
+     * A missing, empty, or non-array tags value is an empty list. Invalid tag
+     * strings are dropped. At most 16 unique tags. Category is appended only
+     * when it is a valid slug, is not already listed, and there is room.
+     *
+     * @param array<string, mixed> $e
+     * @return list<string>
+     */
+    private static function entryTags(array $e): array
+    {
+        $tags = [];
+        $raw = $e['tags'] ?? null;
+        if (is_array($raw)) {
+            foreach ($raw as $tag) {
+                if (! is_string($tag) || 1 !== preg_match(self::TAG_REGEX, $tag) || in_array($tag, $tags, true)) {
+                    continue;
+                }
+                $tags[] = $tag;
+                if (count($tags) >= self::MAX_TAGS) {
+                    break;
+                }
+            }
+        }
+
+        $category = $e['category'] ?? null;
+        if (
+            is_string($category)
+            && 1 === preg_match(self::TAG_REGEX, $category)
+            && ! in_array($category, $tags, true)
+            && count($tags) < self::MAX_TAGS
+        ) {
+            $tags[] = $category;
+        }
+
+        return $tags;
     }
 
     /**

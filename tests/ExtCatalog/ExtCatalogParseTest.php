@@ -12,6 +12,7 @@ namespace AgoraPress\Tests\ExtCatalog;
 
 use AP_Ext_Catalog;
 use PHPUnit\Framework\TestCase;
+use ReflectionMethod;
 
 final class ExtCatalogParseTest extends TestCase
 {
@@ -57,12 +58,94 @@ final class ExtCatalogParseTest extends TestCase
         $this->assertSame('plugin', $buttons['type']);
         $this->assertSame('0.4.0-beta', $buttons['requires']);
         $this->assertSame(18099, $buttons['size']);
+        $this->assertSame([], $buttons['tags']);
         foreach (
             ['slug', 'name', 'version', 'description', 'requires', 'license', 'type', 'download_url',
-            'signature_url', 'sha256', 'size', 'signature', 'signature_trusted_comment'] as $key
+            'signature_url', 'sha256', 'size', 'signature', 'signature_trusted_comment', 'tags'] as $key
         ) {
             $this->assertArrayHasKey($key, $buttons);
         }
+    }
+
+    public function testOptionalTagsDropInvalidValuesAndFoldCategory(): void
+    {
+        $parsed = AP_Ext_Catalog::parse($this->text('catalog.json'), $this->text('catalog.json.minisig'));
+        $this->assertTrue($parsed['ok'], $parsed['error']);
+        $base = $parsed['plugins'][0];
+        unset($base['tags']);
+
+        $this->assertSame([], $this->normalized($base)['tags']);
+
+        $stringTags = $base;
+        $stringTags['tags'] = 'blocks';
+        $stringTags['category'] = 'widgets';
+        $this->assertSame(['widgets'], $this->normalized($stringTags)['tags']);
+        $this->assertTrue(AP_Ext_Catalog::validEntry($stringTags, 'plugin'));
+
+        $messy = $base;
+        $messy['tags'] = ['Blocks', 'blocks', 'blocks', 'not a tag', 4, '-bad', str_repeat('b', 33), 'design'];
+        $messy['category'] = 'widgets';
+        $messy['source_commit'] = 'abc';
+        $out = $this->normalized($messy);
+        $this->assertSame(['blocks', 'design', 'widgets'], $out['tags']);
+        $this->assertSame('Buttons', $out['name']);
+        $this->assertSame(18099, $out['size']);
+        $this->assertArrayNotHasKey('category', $out);
+        $this->assertArrayNotHasKey('source_commit', $out);
+        $this->assertTrue(AP_Ext_Catalog::validEntry($messy, 'plugin'));
+
+        $dup = $base;
+        $dup['tags'] = ['media', 'blocks'];
+        $dup['category'] = 'media';
+        $this->assertSame(['media', 'blocks'], $this->normalized($dup)['tags']);
+
+        $badCategory = $base;
+        $badCategory['tags'] = [];
+        $badCategory['category'] = 'Not A Slug';
+        $this->assertSame([], $this->normalized($badCategory)['tags']);
+        $this->assertTrue(AP_Ext_Catalog::validEntry($badCategory, 'plugin'));
+
+        $edge = $base;
+        $edge['tags'] = [str_repeat('a', 32), str_repeat('c', 33)];
+        $this->assertSame([str_repeat('a', 32)], $this->normalized($edge)['tags']);
+
+        $full = $base;
+        $fullTags = [];
+        for ($i = 0; $i < 20; $i++) {
+            $fullTags[] = sprintf('t%02d', $i);
+        }
+        $full['tags'] = $fullTags;
+        $full['category'] = 'extra';
+        $capped = $this->normalized($full)['tags'];
+        $this->assertCount(16, $capped);
+        $this->assertSame('t00', $capped[0]);
+        $this->assertSame('t15', $capped[15]);
+        $this->assertNotContains('extra', $capped);
+        $this->assertTrue(AP_Ext_Catalog::validEntry($full, 'plugin'));
+
+        $room = $base;
+        $roomTags = [];
+        for ($i = 0; $i < 15; $i++) {
+            $roomTags[] = sprintf('u%02d', $i);
+        }
+        $room['tags'] = $roomTags;
+        $room['category'] = 'extra';
+        $withRoom = $this->normalized($room)['tags'];
+        $this->assertCount(16, $withRoom);
+        $this->assertSame('extra', $withRoom[15]);
+    }
+
+    /**
+     * @param array<string, mixed> $entry
+     * @return array<string, mixed>
+     */
+    private function normalized(array $entry): array
+    {
+        $method = new ReflectionMethod(AP_Ext_Catalog::class, 'normalize');
+        $out = $method->invoke(null, $entry);
+        $this->assertIsArray($out);
+
+        return $out;
     }
 
     public function testTamperedCatalogIsRefused(): void

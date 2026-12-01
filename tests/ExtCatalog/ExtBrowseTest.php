@@ -75,10 +75,36 @@ final class ExtBrowseTest extends TestCase
         $this->assertSame('available', $by['ap-f']['state']);
         $this->assertSame('', $by['ap-f']['installed_version']);
         $this->assertFalse($by['ap-f']['active']);
-        foreach (['slug', 'name', 'version', 'description', 'license', 'requires', 'type', 'state', 'installed_version', 'active'] as $key) {
+        foreach (
+            ['slug', 'name', 'version', 'description', 'tags', 'license', 'requires', 'type', 'state',
+            'installed_version', 'active'] as $key
+        ) {
             $this->assertArrayHasKey($key, $by['ap-f']);
         }
+        $this->assertSame([], $by['ap-f']['tags']);
         $this->assertArrayNotHasKey('private-thing', $by);
+    }
+
+    public function testRowsKeepValidTagsInOrderAndDropTheRest(): void
+    {
+        $tags = ['Blocks', 'blocks'];
+        for ($i = 0; $i < 18; $i++) {
+            $tags[] = sprintf('t%02d', $i);
+        }
+        $tags[] = 'blocks';
+        $rows = AP_Ext_Browse::rows([
+            ['slug' => 'ap-many', 'name' => 'Many', 'version' => '1.0.0', 'tags' => $tags],
+            ['slug' => 'ap-none', 'name' => 'None', 'version' => '1.0.0'],
+            ['slug' => 'ap-text', 'name' => 'Text', 'version' => '1.0.0', 'tags' => 'blocks'],
+        ], [], '0.4.0-beta');
+        $by = array_column($rows, null, 'slug');
+        $expected = ['blocks'];
+        for ($i = 0; $i < 15; $i++) {
+            $expected[] = sprintf('t%02d', $i);
+        }
+        $this->assertSame($expected, $by['ap-many']['tags']);
+        $this->assertSame([], $by['ap-none']['tags']);
+        $this->assertSame([], $by['ap-text']['tags']);
     }
 
     public function testEmptyCatalogGivesNoRows(): void
