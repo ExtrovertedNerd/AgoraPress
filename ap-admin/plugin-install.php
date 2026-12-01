@@ -10,6 +10,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/admin-bootstrap.php';
 require_once __DIR__ . '/includes/class-ap-admin-ext-browse.php';
+require_once __DIR__ . '/includes/class-ap-admin-ext-action.php';
 
 AP_Admin::requireCapability('install_plugins');
 
@@ -19,6 +20,27 @@ $userId = ap_get_current_user_id();
 $db = ap_db();
 
 $load = AP_Ext_Catalog_Store::load($db);
+$extInstall = AP_Admin_Ext_Action::handle(
+    (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'),
+    $_POST,
+    $userId,
+    $db,
+    $load,
+    null,
+    ['only_type' => 'plugin']
+);
+if ($extInstall['handled']) {
+    if ($extInstall['redirect_query'] !== null) {
+        AP_Admin::redirect(AP_Admin::url('plugin-install.php', $extInstall['redirect_query']));
+    }
+    if ($extInstall['notice'] !== '') {
+        AP_Admin::addNotice($extInstall['notice'], $extInstall['notice_type']);
+    }
+}
+$extInstalled = AP_Admin_Ext_Action::successNotice($_GET);
+if ($extInstalled !== '') {
+    AP_Admin::addNotice($extInstalled, 'success');
+}
 $rows = AP_Ext_Browse::rows($load['plugins'], AP_Plugin_Installer::listInstalled(), AP_VERSION);
 
 $ap_admin_title = 'Add Plugins';

@@ -426,6 +426,8 @@ function ap_bootstrap(): void
     require_once AP_ABSPATH . 'ap-includes/class-ap-ext-catalog.php';
     require_once AP_ABSPATH . 'ap-includes/class-ap-ext-catalog-store.php';
     require_once AP_ABSPATH . 'ap-includes/class-ap-ext-browse.php';
+    require_once AP_ABSPATH . 'ap-includes/class-ap-ext-download.php';
+    require_once AP_ABSPATH . 'ap-includes/class-ap-ext-installer.php';
     // One-click core auto-update (download package, apply files, migrate).
     require_once AP_ABSPATH . 'ap-includes/class-ap-core-updater.php';
     // WordPress WXR (WordPress eXtended RSS) content importer.
