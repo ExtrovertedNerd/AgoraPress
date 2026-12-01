@@ -58,8 +58,9 @@ class AP_Post
     /**
      * Cookie that unlocks password-protected posts for this browser.
      *
-     * Value is {@see passwordCookieValue()} for the post password. Core does
-     * not render a password form; callers that accept the password set this.
+     * Value is {@see passwordCookieValue()} for the post password. Set by
+     * {@see ap_handle_post_password_form_post()} after the visitor submits the
+     * right password in {@see passwordForm()} (AP-095).
      */
     public const PASSWORD_COOKIE = 'ap_postpass';
 
@@ -508,7 +509,70 @@ class AP_Post
      */
     public static function passwordCookieValue(string $password): string
     {
-        return hash('sha256', 'ap-postpass:' . $password);
+        $key = '';
+        foreach (['AP_AUTH_KEY', 'AP_AUTH_SALT'] as $const) {
+            if (defined($const)) {
+                $key .= (string) constant($const);
+            }
+        }
+        if ($key === '') {
+            $key = 'ap-postpass';
+        }
+
+        return hash_hmac('sha256', 'ap-postpass|' . $password, $key);
+    }
+
+    /**
+     * Whether $password is the post password (constant-time compare).
+     */
+    public static function passwordMatches(self $post, string $password): bool
+    {
+        if ($post->post_password === '' || $password === '') {
+            return false;
+        }
+
+        return hash_equals($post->post_password, $password);
+    }
+
+    /**
+     * Password form shown in place of a locked post body (AP-095).
+     *
+     * Posts back to the front controller, which checks the password and sets
+     * {@see PASSWORD_COOKIE}. Never prints the stored password.
+     */
+    public static function passwordForm(self $post, bool $error = false): string
+    {
+        $id = (int) $post->ID;
+        $fieldId = 'ap-postpass-' . $id;
+        $esc = static fn (string $v): string => htmlspecialchars($v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $action = '';
+        if (function_exists('ap_get_permalink')) {
+            try {
+                $action = ap_get_permalink($post);
+            } catch (\Throwable) {
+                $action = '';
+            }
+        }
+
+        $html = '<form class="ap-post-password-form" method="post"'
+            . ($action !== '' ? ' action="' . $esc($action) . '"' : '') . '>';
+        $html .= '<p>' . $esc(self::PASSWORD_PROTECTED_LABEL) . ' To view it, enter the password below.</p>';
+        if ($error) {
+            $html .= '<p class="ap-post-password-form__error" role="alert">That password is not correct.</p>';
+        }
+        $html .= '<input type="hidden" name="ap_postpass_action" value="ap_postpass" />';
+        $html .= '<input type="hidden" name="post_id" value="' . $id . '" />';
+        if (function_exists('ap_create_nonce')) {
+            $html .= '<input type="hidden" name="_ap_nonce" value="'
+                . $esc(ap_create_nonce('ap-postpass-' . $id)) . '" />';
+        }
+        $html .= '<p><label for="' . $esc($fieldId) . '">Password</label> '
+            . '<input type="password" name="post_password" id="' . $esc($fieldId) . '" size="20"'
+            . ' autocomplete="current-password" required /> '
+            . '<button type="submit">Enter</button></p>';
+        $html .= '</form>';
+
+        return $html;
     }
 
     public function isSticky(?AP_DB $db = null): bool

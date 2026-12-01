@@ -5481,6 +5481,14 @@ function ap_handle_comment_create_post(?AP_DB $db = null): string
         return $fail('invalid');
     }
 
+    // AP-095: no comments on a locked post until its password is entered.
+    if (class_exists('AP_Post', false)) {
+        $target = AP_Post::get($postId, $db);
+        if ($target instanceof AP_Post && AP_Post::passwordRequired($target)) {
+            return $fail('password');
+        }
+    }
+
     $userId = function_exists('ap_get_current_user_id') ? ap_get_current_user_id($db) : 0;
     $nonce = (string) ($_POST['_ap_nonce'] ?? '');
     $nonceAction = 'ap-comment-post-' . $postId;
@@ -10718,4 +10726,85 @@ function ap_create_rest_nonce(?int $userId = null): string
         class_exists('AP_Rest', false) ? AP_Rest::NONCE_ACTION : 'ap_rest',
         $userId
     );
+}
+
+// -----------------------------------------------------------------------------
+// Post passwords (AP-095)
+// -----------------------------------------------------------------------------
+
+/**
+ * Check a submitted post password.
+ *
+ * Only a published post with a password can be unlocked. The redirect always
+ * points at that post's own permalink (or the home page), never a caller URL.
+ *
+ * @return array{ok: bool, cookie: string, redirect: string}
+ */
+function ap_post_password_attempt(int $postId, string $password, ?AP_DB $db = null): array
+{
+    $db = $db ?? (function_exists('ap_db') ? ap_db() : null);
+    $home = function_exists('ap_home_url') ? ap_home_url('/', $db) : '/';
+    $post = ($postId > 0 && class_exists('AP_Post', false)) ? AP_Post::get($postId, $db) : null;
+    if (!$post instanceof AP_Post || $post->post_status !== 'publish' || $post->post_password === '') {
+        return ['ok' => false, 'cookie' => '', 'redirect' => $home];
+    }
+
+    $permalink = function_exists('ap_get_permalink') ? ap_get_permalink($post, $db) : '';
+    if ($permalink === '') {
+        $permalink = $home;
+    }
+    if (!AP_Post::passwordMatches($post, $password)) {
+        $sep = str_contains($permalink, '?') ? '&' : '?';
+
+        return ['ok' => false, 'cookie' => '', 'redirect' => $permalink . $sep . 'postpass_error=1'];
+    }
+
+    return ['ok' => true, 'cookie' => AP_Post::passwordCookieValue($post->post_password), 'redirect' => $permalink];
+}
+
+/**
+ * Handle the post password form (POST, then redirect before render).
+ *
+ * Returns the redirect URL, or '' when the request is not a password submit.
+ */
+function ap_handle_post_password_form_post(?AP_DB $db = null): string
+{
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+        return '';
+    }
+    if ((string) ($_POST['ap_postpass_action'] ?? '') !== 'ap_postpass') {
+        return '';
+    }
+
+    $postId = (int) ($_POST['post_id'] ?? 0);
+    $result = ap_post_password_attempt(
+        $postId,
+        is_string($_POST['post_password'] ?? null) ? (string) $_POST['post_password'] : '',
+        $db
+    );
+    // CSRF: the form carries a nonce for this post; a bad one never unlocks.
+    $nonce = is_string($_POST['_ap_nonce'] ?? null) ? (string) $_POST['_ap_nonce'] : '';
+    if ($result['ok'] && function_exists('ap_check_nonce') && !ap_check_nonce($nonce, 'ap-postpass-' . $postId)) {
+        $sep = str_contains($result['redirect'], '?') ? '&' : '?';
+        $result = ['ok' => false, 'cookie' => '', 'redirect' => $result['redirect'] . $sep . 'postpass_error=1'];
+    }
+
+    if ($result['ok'] && $result['cookie'] !== '' && !headers_sent()) {
+        $path = class_exists('AP_Session', false) ? AP_Session::cookiePath() : '/';
+        $secure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+            || (string) ($_SERVER['SERVER_PORT'] ?? '') === '443'
+            || strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
+        setcookie(AP_Post::PASSWORD_COOKIE, $result['cookie'], [
+            'expires' => time() + 10 * 86400,
+            'path' => $path !== '' ? $path : '/',
+            'secure' => $secure,
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ]);
+    }
+    if (function_exists('ap_nocache_headers')) {
+        ap_nocache_headers();
+    }
+
+    return $result['redirect'];
 }

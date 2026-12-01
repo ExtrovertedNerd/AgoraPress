@@ -850,8 +850,15 @@ class AP_Rest
             $posts = array_values(array_filter(
                 $posts,
                 static function (AP_Post $p) use ($needle): bool {
-                    return str_contains(mb_strtolower($p->post_title), $needle)
-                        || str_contains(mb_strtolower($p->post_content), $needle)
+                    if (str_contains(mb_strtolower($p->post_title), $needle)) {
+                        return true;
+                    }
+                    // AP-095: never match a password-protected body or excerpt.
+                    if ($p->post_password !== '') {
+                        return false;
+                    }
+
+                    return str_contains(mb_strtolower($p->post_content), $needle)
                         || str_contains(mb_strtolower($p->post_excerpt), $needle);
                 }
             ));
@@ -1153,7 +1160,12 @@ class AP_Rest
 
         $comments = AP_Comment::query($args, $db);
         $items = [];
+        $userId = (int) ($request['user_id'] ?? 0);
         foreach ($comments as $c) {
+            // AP-095: hide comments whose post this requester cannot view.
+            if (!self::canViewCommentPost($c, $userId, $db)) {
+                continue;
+            }
             $items[] = self::prepareComment($c, $db);
         }
 
@@ -1170,7 +1182,7 @@ class AP_Rest
         $db = self::reqDb($request);
         $id = (int) ($request['params']['id'] ?? 0);
         $comment = class_exists('AP_Comment', false) ? AP_Comment::get($id, $db) : null;
-        if ($comment === null) {
+        if ($comment === null || !self::canViewCommentPost($comment, (int) ($request['user_id'] ?? 0), $db)) {
             return self::errorResponse('rest_comment_invalid_id', 'Invalid comment ID.', 404);
         }
         // Only approved for public; moderators may see others later.
@@ -2031,6 +2043,23 @@ class AP_Rest
         }
 
         return $statuses;
+    }
+
+    /**
+     * Whether the requester may view the post a comment belongs to (AP-095).
+     */
+    private static function canViewCommentPost(object $comment, int $userId, ?AP_DB $db): bool
+    {
+        $postId = (int) ($comment->comment_post_ID ?? 0);
+        if ($postId < 1 || !class_exists('AP_Post', false)) {
+            return true;
+        }
+        $post = AP_Post::get($postId, $db);
+        if (!$post instanceof AP_Post) {
+            return false;
+        }
+
+        return self::canViewPost($post, $userId, $db);
     }
 
     private static function canViewPost(AP_Post $post, int $userId, ?AP_DB $db): bool

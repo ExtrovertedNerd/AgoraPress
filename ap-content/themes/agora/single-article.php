@@ -18,8 +18,14 @@ if (function_exists('ap_have_posts') && ap_have_posts()) {
             ? AP_Post::get($postId, ap_db())
             : ($GLOBALS['ap_post'] ?? null);
 
+        $locked = $post instanceof AP_Post && AP_Post::passwordRequired($post);
         $content = function_exists('ap_get_the_content') ? (string) ap_get_the_content() : '';
-        if ($content === '' && $post instanceof AP_Post) {
+        if ($locked) {
+            // AP-095: password form only; no body, TOC or excerpt until unlocked.
+            $content = function_exists('ap_get_the_password_form')
+                ? ap_get_the_password_form($post)
+                : '<p>' . htmlspecialchars(AP_Post::PASSWORD_PROTECTED_LABEL, ENT_QUOTES, 'UTF-8') . '</p>';
+        } elseif ($content === '' && $post instanceof AP_Post) {
             $content = (string) $post->post_content;
             if (class_exists('AP_Content_Format', false)) {
                 $content = AP_Content_Format::format($content);

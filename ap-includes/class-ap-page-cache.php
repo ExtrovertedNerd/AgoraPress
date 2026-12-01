@@ -127,6 +127,24 @@ class AP_Page_Cache
     }
 
     /**
+     * Whether the main post must never be page-cached.
+     *
+     * Previews and non-public posts (AP-011, AP-012), and password-protected
+     * posts, whose locked and unlocked pages differ by cookie (AP-095).
+     */
+    public static function mainPostIsUncacheable(?AP_Post $post, bool $isPreview): bool
+    {
+        if ($isPreview) {
+            return true;
+        }
+        if (!$post instanceof AP_Post) {
+            return false;
+        }
+
+        return $post->post_status !== 'publish' || $post->post_password !== '';
+    }
+
+    /**
      * Whether this request is a candidate for full-page caching.
      *
      * Defaults: only GET/HEAD, not admin, not CLI, not maintenance, not when

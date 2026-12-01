@@ -127,6 +127,9 @@ class AP_Query
         'author__not_in' => [],
         'author_name' => '',
         's' => '',
+        // AP-095: front-end search never matches a password-protected body or
+        // excerpt. Admin lists set this to true. Not a public query var.
+        'search_protected' => false,
         'exact' => false,
         'sentence' => false,
         'year' => 0,
@@ -665,10 +668,15 @@ class AP_Query
         $s = (string) $this->query_vars['s'];
         if ($s !== '') {
             $like = $this->searchLike($s);
+            $bodyMatch = '(' . $postsTable . '.' . $db->quoteIdentifier('post_content') . ' LIKE ? OR '
+                . $postsTable . '.' . $db->quoteIdentifier('post_excerpt') . ' LIKE ?)';
+            if (empty($this->query_vars['search_protected'])) {
+                $bodyMatch = '(' . $bodyMatch . ' AND ' . $postsTable . '.'
+                    . $db->quoteIdentifier('post_password') . " = '')";
+            }
             $where[] = '('
                 . $postsTable . '.' . $db->quoteIdentifier('post_title') . ' LIKE ? OR '
-                . $postsTable . '.' . $db->quoteIdentifier('post_content') . ' LIKE ? OR '
-                . $postsTable . '.' . $db->quoteIdentifier('post_excerpt') . ' LIKE ?'
+                . $bodyMatch
                 . ')';
             $params[] = $like;
             $params[] = $like;
