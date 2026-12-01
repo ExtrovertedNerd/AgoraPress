@@ -37,8 +37,8 @@ meta-caps are in [roles.md](roles.md).
 `ap-includes/class-ap-forum-notify.php` (`AP_Forum_Notify`),
 `ap-admin/admin-header.php`, `ap-admin/admin-footer.php`.
 
-There is **no** Gutenberg / block editor in the ACP, **no** official plugin or
-theme marketplace, and **no** paywall. Missing from this guide and from core
+There is **no** Gutenberg / block editor in the ACP, **no** paid marketplace,
+and **no** paywall. Missing from this guide and from core
 means **not in core**. Generic examples only (`example.com`). Do not document
 private hosts, persona mailboxes, or live fleet inventory here.
 
@@ -466,13 +466,22 @@ Activate / deactivate / delete use GET + nonce
 An active plugin that registered an ACP page with a `plugin` basename gets a
 **Settings** link → `admin.php?page={id}`.
 
+**Menu:** Add Plugins · **URL:** `/ap-admin/plugin-install.php` · **Cap:**
+`install_plugins`
+
+Browses official plugins from the signed catalog. Install goes through
+`AP_Ext_Installer` (`ap-includes/class-ap-ext-installer.php`) only after the
+download hash and signature verify. That install never activates the plugin.
+Activate it on Installed Plugins (`plugins.php`). A download that fails those
+checks installs nothing.
+
 Zip upload, replace confirmation, restore, and delete:
 [Plugin zip installer](#plugin-zip-installer). Developer API (functions,
 options, error codes, hooks): [plugins.md](plugins.md#plugin-installer).
 Integrator pages (`ap_register_admin_page`, headers, MU-plugins):
 [plugins.md](plugins.md#admin-pages-settings-screens-in-the-acp).
 
-There is **no** plugin directory, paid marketplace, or plugin file editor
+There is **no** paid marketplace and **no** plugin file editor
 (`plugin-editor.php`) in core.
 
 ---
@@ -919,7 +928,7 @@ post-type / meta-cap exceptions). Administrators have all of them. See
 | Forum topics / moderation | `moderate_forums` |
 | Themes list / activate | `switch_themes` (zip: `install_themes`) |
 | Theme Options / Menus / Widgets | `edit_theme_options` |
-| Plugins list / activate | `activate_plugins` (zip: `install_plugins`; delete: `delete_plugins`) |
+| Plugins list / activate | `activate_plugins` (zip on `plugins.php`: `install_plugins`; Add Plugins `plugin-install.php`: `install_plugins`; delete: `delete_plugins`) |
 | Users list | `list_users` |
 | Add / edit users | `create_users` / `edit_users` |
 | Most Settings | `manage_options` |
@@ -938,7 +947,7 @@ post-type / meta-cap exceptions). Administrators have all of them. See
 Do not tell operators these exist in `/ap-admin/`:
 
 - Gutenberg / block editor / FSE theme editor
-- Official plugin or theme marketplace / directory / “Add New” from a remote catalog
+- A paid plugin or theme marketplace
 - Plugin or theme **file** editors
 - Two-factor authentication / TOTP
 - A Settings screen for `rest_api_enabled`, `version_check_enabled`, `blog_public`, `sitemap_enabled`, or `open_graph_enabled` (use [cli.md](cli.md))
