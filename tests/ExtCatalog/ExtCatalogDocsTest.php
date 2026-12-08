@@ -132,25 +132,24 @@ final class ExtCatalogDocsTest extends TestCase
         $this->assertStringContainsString('Non-goals respected (Gutenberg, SaaS / paid marketplace', $t);
     }
 
-    public function testChangelogUnreleasedMentionsTheStorefronts(): void
+    public function testChangelog042MentionsTheStorefronts(): void
     {
         $t = $this->doc('CHANGELOG.md');
-        $start = (int) strpos($t, '## [Unreleased]');
-        $end = (int) strpos($t, '## [0.4.0-beta]');
+        $start = (int) strpos($t, '## [0.4.2-beta]');
+        $end = (int) strpos($t, '## [0.4.1-beta]');
         $this->assertGreaterThan($start, $end);
-        $unreleased = substr($t, $start, $end - $start);
-        $this->assertStringContainsString('Add Plugins', $unreleased);
-        $this->assertStringContainsString('Add Themes', $unreleased);
-        $this->assertStringContainsString('signature', $unreleased);
-        $this->assertStringContainsString('Search and tag filter', $unreleased);
-        $this->assertStringContainsString('manual catalog refresh', $unreleased);
-        $this->assertStringContainsString('update-available', $unreleased);
+        $section = substr($t, $start, $end - $start);
+        $this->assertStringContainsString('Add Plugins', $section);
+        $this->assertStringContainsString('Add Themes', $section);
+        $this->assertStringContainsString('signature', $section);
+        $this->assertStringContainsString('Search and tag filter', $section);
+        $this->assertStringContainsString('manual catalog refresh', $section);
+        $this->assertStringContainsString('update-available', $section);
         $this->assertSame(1, substr_count($t, '## [Unreleased]'));
-        $this->assertSame(1, substr_count($t, '## [0.4.1-beta]'));
+        $this->assertSame(1, substr_count($t, '## [0.4.2-beta]'));
         $this->assertStringContainsString(
-            'Core version: `AP_VERSION` in `ap-includes/version.php` (currently **0.4.1-beta**).',
+            'Core version: `AP_VERSION` in `ap-includes/version.php` (currently **0.4.2-beta**).',
             $t
         );
-        $this->assertStringContainsString('(currently **0.4.0-beta**)', $t, 'no version bump');
     }
 }

@@ -3,8 +3,8 @@
 Notable changes to AgoraPress. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-Core version: `AP_VERSION` in `ap-includes/version.php` (currently **0.4.1-beta**).
-The previous package line is (currently **0.4.0-beta**).
+Core version: `AP_VERSION` in `ap-includes/version.php` (currently **0.4.2-beta**).
+The previous package line is (currently **0.4.1-beta**).
 
 Older releases (**0.3.11-beta** through **0.3.9-beta**, and **0.3.8-beta** through **0.2.0-beta**) are in [CHANGELOG-archive.md](CHANGELOG-archive.md).
 
@@ -12,18 +12,29 @@ Older releases (**0.3.11-beta** through **0.3.9-beta**, and **0.3.8-beta** throu
 
 ### Added
 
-- Add Plugins and Add Themes install a signed catalog extension after its
-  signature check. Installing never activates the extension.
+### Changed
+
+## [0.4.2-beta] - 2026-12-07
+
+Extension catalog and REST permission fix. Schema **14** (unchanged); no telemetry by default.
+
+### Package
+
+- Package `0.4.2-beta` via `bin/package-release.php`.
+
+### Added
+
+- Add Plugins and Add Themes browse the official signed catalog and install an extension
+  after its signature check. Installing never activates the extension.
 - Official theme updates from the signed catalog keep a restorable backup
   and never switch the active theme.
 - Search and tag filter, manual catalog refresh, and update-available links
   on the installed Plugins and Themes screens.
 
-### Changed
-
 ### Security
 
-- REST routes whose `permission_callback` is missing or not callable (a typo, a private method, or a function such as `__return_true` that AgoraPress does not define) are refused with 500 `rest_invalid_permission_callback` and a log line naming the route, instead of running with no permission check. Plugin routes meant to be public must use a callable that returns `true`, such as `static fn (): true => true`.
+- REST routes with a missing or uncallable `permission_callback` are refused
+  with 500 `rest_invalid_permission_callback` and logged.
 
 ## [0.4.1-beta] - 2026-11-30
 
