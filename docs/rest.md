@@ -410,6 +410,7 @@ Codes you will actually see from core:
 | `rest_missing_callback_param` | 400 | Create post with empty title and content |
 | `rest_cookie_invalid_nonce` | 403 | Cookie write missing/bad `X-AP-Nonce` |
 | `rest_internal_error` | 500 | Uncaught throwable in a callback |
+| `rest_invalid_permission_callback` | 500 | Route permission callback missing or not callable; request refused |
 | `rest_unavailable` | 503 | Front controller catch, or `ap_rest_dispatch` when the class is not loaded |
 
 Split a **404** into web-server HTML vs these JSON codes before changing
@@ -440,7 +441,7 @@ ap_add_action('ap_rest_api_init', static function (): void {
 |-----|----------|
 | `methods` | String (`GET,POST`) or array. Default `GET` |
 | `callback` | Required. Request keys: `method`, `route`, `params`, `query`, `body`, `headers`, `user_id`, `db`, `server` |
-| `permission_callback` | Return `true` or `{code, message, status}` |
+| `permission_callback` | Required and must be callable. Return `true` to allow, or `{code, message, status}`. A missing or uncallable permission callback makes core refuse the request with 500 `rest_invalid_permission_callback` and log a line naming the route. A public route uses `static fn (): true => true`. |
 | `args` / `schema` | Stored on the route; core does not auto-validate them |
 
 Return `{status, data}` (optional `headers`), a WP-style

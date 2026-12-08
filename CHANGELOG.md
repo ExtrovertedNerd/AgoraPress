@@ -21,6 +21,10 @@ Older releases (**0.3.11-beta** through **0.3.9-beta**, and **0.3.8-beta** throu
 
 ### Changed
 
+### Security
+
+- REST routes whose `permission_callback` is missing or not callable (a typo, a private method, or a function such as `__return_true` that AgoraPress does not define) are refused with 500 `rest_invalid_permission_callback` and a log line naming the route, instead of running with no permission check. Plugin routes meant to be public must use a callable that returns `true`, such as `static fn (): true => true`.
+
 ## [0.4.1-beta] - 2026-11-30
 
 Security patch. Schema **14** (unchanged); no telemetry by default.
@@ -61,8 +65,7 @@ Schema **14** (unchanged); no telemetry by default.
   rule. When off, article rewrite rules, public queries, Templates, ACP Articles / Article
   Topics / Article Settings, sitemap, and REST module exposure are hidden. Settings > Articles
   holds URL base slug, archive size, TOC, public display, and the default comment setting for
-  new articles. The Discussion "Default article settings" legend remains the blog-post comment
-  default (it does not belong to the Articles module).
+  new articles.
 
 ### Changed
 

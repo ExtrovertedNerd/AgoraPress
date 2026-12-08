@@ -58,7 +58,7 @@ class AP_Rest
      *     route: string,
      *     pattern: string,
      *     callback: callable,
-     *     permission_callback: callable|null,
+     *     permission_callback: mixed,
      *     args: array<string, mixed>,
      *     schema: array<string, mixed>|null
      * }>
@@ -206,8 +206,9 @@ class AP_Rest
      * Callback: function (array $request): array|AP_Rest_Response-like array
      *   $request keys: method, route, params, query, body, headers, user_id, db
      *
-     * Permission callback: function (array $request): true|array error
-     *   Return true to allow, or error array {code, message, status}.
+     * Permission callback must be callable and return true to allow,
+     * or an error array {code, message, status}. A missing or uncallable
+     * one makes dispatch refuse the request with 500.
      *
      * @param string               $namespace e.g. ap/v1
      * @param string               $route     e.g. /posts/(?P<id>\d+)
@@ -244,9 +245,6 @@ class AP_Rest
         }
 
         $permission = $args['permission_callback'] ?? null;
-        if ($permission !== null && !is_callable($permission)) {
-            $permission = null;
-        }
 
         $key = implode('|', $methods) . ' ' . $full;
         self::$routes[$key] = [
@@ -379,23 +377,44 @@ class AP_Rest
         $request['params'] = array_merge($suppliedParams, $query, $body, $match['params']);
 
         $def = $match['definition'];
-        if (is_callable($def['permission_callback'])) {
-            $perm = ($def['permission_callback'])($request);
-            if ($perm !== true) {
-                if (is_array($perm) && isset($perm['code'], $perm['message'])) {
-                    return self::errorResponse(
-                        (string) $perm['code'],
-                        (string) $perm['message'],
-                        (int) ($perm['status'] ?? 403)
-                    );
+        $permission = $def['permission_callback'] ?? null;
+        if (!is_callable($permission)) {
+            $methodList = [];
+            if (is_array($def['methods'])) {
+                foreach ($def['methods'] as $verb) {
+                    if (is_string($verb) && $verb !== '') {
+                        $methodList[] = $verb;
+                    }
                 }
+            }
+            $routeName = is_string($def['route']) ? $def['route'] : '';
+            error_log(
+                'AgoraPress REST: route ' . implode(',', $methodList) . ' ' . $routeName
+                . ' has no callable permission_callback; request refused (500).'
+            );
 
+            return self::errorResponse(
+                'rest_invalid_permission_callback',
+                'The permission check for this route is missing or invalid.',
+                500
+            );
+        }
+
+        $perm = $permission($request);
+        if ($perm !== true) {
+            if (is_array($perm) && isset($perm['code'], $perm['message'])) {
                 return self::errorResponse(
-                    'rest_forbidden',
-                    'Sorry, you are not allowed to do that.',
-                    403
+                    (string) $perm['code'],
+                    (string) $perm['message'],
+                    (int) ($perm['status'] ?? 403)
                 );
             }
+
+            return self::errorResponse(
+                'rest_forbidden',
+                'Sorry, you are not allowed to do that.',
+                403
+            );
         }
 
         try {

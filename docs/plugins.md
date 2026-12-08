@@ -209,7 +209,7 @@ ap_add_action('ap_rest_api_init', static function (): void {
         'callback' => static function (): array {
             return ['ok' => true];
         },
-        'permission_callback' => '__return_true',
+        'permission_callback' => static fn (): true => true,
     ]);
 });
 ```
