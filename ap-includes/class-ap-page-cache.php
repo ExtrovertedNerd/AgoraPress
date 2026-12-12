@@ -149,10 +149,17 @@ class AP_Page_Cache
      *
      * Defaults: only GET/HEAD, not admin, not CLI, not maintenance, not when
      * AP_DONOTCACHEPAGE is defined, not when skipRequest() was called, and
-     * (by default) not for logged-in users. Fully filterable.
+     * (by default) not for logged-in users. An allowlisted alternate host is
+     * never cached, and that refusal is not filterable. Every other default is.
      */
     public static function shouldCacheRequest(): bool
     {
+        // A path-keyed drop-in must not store an alternate-host page and
+        // later serve that same path on the clearnet host.
+        if (class_exists('AP_Alt_Host', false) && AP_Alt_Host::active()) {
+            return false;
+        }
+
         $should = true;
 
         if (self::$skipRequest) {
@@ -255,8 +262,26 @@ class AP_Page_Cache
      *
      * Fires `ap_clean_post_cache` then `ap_page_cache_purge_post` with the
      * resolved URL list so backends can purge selectively or fall back to flush.
+     * Purge URLs stay on the stored clearnet URL.
      */
     public static function cleanPost(int $postId): void
+    {
+        $build = static function () use ($postId): void {
+            self::cleanPostBody($postId);
+        };
+        if (!class_exists('AP_Alt_Host', false)) {
+            $build();
+
+            return;
+        }
+
+        AP_Alt_Host::runStored($build);
+    }
+
+    /**
+     * Post purge built with the alternate-host resolver off.
+     */
+    private static function cleanPostBody(int $postId): void
     {
         if ($postId < 1) {
             return;
@@ -279,8 +304,27 @@ class AP_Page_Cache
 
     /**
      * Invalidate page cache for a forum topic (and parent forum index).
+     *
+     * Purge URLs stay on the stored clearnet URL.
      */
     public static function cleanTopic(int $topicId, ?int $forumId = null): void
+    {
+        $build = static function () use ($topicId, $forumId): void {
+            self::cleanTopicBody($topicId, $forumId);
+        };
+        if (!class_exists('AP_Alt_Host', false)) {
+            $build();
+
+            return;
+        }
+
+        AP_Alt_Host::runStored($build);
+    }
+
+    /**
+     * Topic purge built with the alternate-host resolver off.
+     */
+    private static function cleanTopicBody(int $topicId, ?int $forumId): void
     {
         if ($topicId < 1) {
             return;
@@ -328,8 +372,27 @@ class AP_Page_Cache
 
     /**
      * Invalidate page cache for a forum listing.
+     *
+     * Purge URLs stay on the stored clearnet URL.
      */
     public static function cleanForum(int $forumId): void
+    {
+        $build = static function () use ($forumId): void {
+            self::cleanForumBody($forumId);
+        };
+        if (!class_exists('AP_Alt_Host', false)) {
+            $build();
+
+            return;
+        }
+
+        AP_Alt_Host::runStored($build);
+    }
+
+    /**
+     * Forum purge built with the alternate-host resolver off.
+     */
+    private static function cleanForumBody(int $forumId): void
     {
         if ($forumId < 1) {
             return;
@@ -365,9 +428,41 @@ class AP_Page_Cache
     /**
      * URLs that should be purged when a post changes.
      *
+     * Built with the alternate-host resolver off so the list stays on the
+     * stored clearnet URL.
+     *
      * @return list<string>
      */
     public static function urlsForPost(int $postId): array
+    {
+        $build = static function () use ($postId): array {
+            return self::urlsForPostBody($postId);
+        };
+        if (!class_exists('AP_Alt_Host', false)) {
+            return $build();
+        }
+
+        $urls = AP_Alt_Host::runStored($build);
+        if (!is_array($urls)) {
+            return [];
+        }
+
+        $out = [];
+        foreach ($urls as $url) {
+            if (is_string($url) && $url !== '') {
+                $out[] = $url;
+            }
+        }
+
+        return array_values(array_unique($out));
+    }
+
+    /**
+     * Post purge URLs built with the alternate-host resolver off.
+     *
+     * @return list<string>
+     */
+    private static function urlsForPostBody(int $postId): array
     {
         $urls = [];
 
