@@ -38,7 +38,7 @@
 | `blogdescription` | `''` | Settings → General | [admin.md](admin.md#settings) |
 | `siteurl` | (installer `--site-url`) | Settings → General | [admin.md](admin.md#settings) |
 | `home` | (installer `--site-url`) | Settings → General | [admin.md](admin.md#settings) |
-| `alternate_hosts` | `''` (one `http://host` or `alias=http://host` per line) | Settings → General | [admin.md](admin.md#settings) |
+| `alternate_hosts` | `''` (one `http://name.example` or `alias.example=http://other.example` per line) | Settings → General | [admin.md](admin.md#settings) |
 | `admin_email` | (installer) | Settings → General | [admin.md](admin.md#settings) |
 | `mail_from_name` | `''` (falls back to `blogname`) | Settings → Mail | [admin.md](admin.md#mail) |
 | `mail_from_email` | `''` (falls back to `admin_email`; not the same option) | Settings → Mail | [admin.md](admin.md#mail) |
