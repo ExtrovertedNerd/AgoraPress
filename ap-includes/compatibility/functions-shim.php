@@ -400,6 +400,10 @@ if (!function_exists('content_url')) {
     {
         if (defined('AP_CONTENT_URL') && is_string(AP_CONTENT_URL) && AP_CONTENT_URL !== '') {
             $base = rtrim(AP_CONTENT_URL, '/');
+            // Follow the request host when this constant names the stored home host.
+            if (class_exists('AP_Alt_Host', false)) {
+                $base = AP_Alt_Host::applyToUrl($base);
+            }
         } else {
             $base = rtrim(home_url('ap-content'), '/');
         }
@@ -607,7 +611,13 @@ if (!function_exists('get_theme_root_uri')) {
     function get_theme_root_uri(): string
     {
         if (defined('AP_CONTENT_URL') && is_string(AP_CONTENT_URL) && AP_CONTENT_URL !== '') {
-            return rtrim(AP_CONTENT_URL, '/') . '/themes';
+            $uri = rtrim(AP_CONTENT_URL, '/') . '/themes';
+            // Follow the request host when this constant names the stored home host.
+            if (class_exists('AP_Alt_Host', false)) {
+                $uri = AP_Alt_Host::applyToUrl($uri);
+            }
+
+            return $uri;
         }
 
         return rtrim(home_url('ap-content/themes'), '/');

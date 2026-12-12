@@ -802,6 +802,10 @@ class AP_Rewrite
             $home = (string) AP_SITEURL;
         }
         $home = rtrim($home, '/');
+        // Request host may replace scheme and host. The stored option is not written.
+        if (class_exists('AP_Alt_Host', false)) {
+            $home = AP_Alt_Host::applyToBase($home, $db);
+        }
 
         if ($path === '') {
             return $home !== '' ? $home : '';
@@ -829,6 +833,10 @@ class AP_Rewrite
             return self::homeUrl($path, $db);
         }
         $site = rtrim($site, '/');
+        // Request host may replace scheme and host. The stored option is not written.
+        if (class_exists('AP_Alt_Host', false)) {
+            $site = AP_Alt_Host::applyToBase($site, $db);
+        }
         if ($path === '') {
             return $site;
         }

@@ -1531,7 +1531,8 @@ class AP_Registration
      * Does not use AP_Admin::url(): that helper is path-only (`/ap-admin/…`)
      * when AP_SITEURL is unset, which is the normal production config. Mail
      * bodies need `{siteurl}/ap-admin/login.php?…`. Prefers the live `siteurl`
-     * option over AP_Rewrite’s request cache so the mailed host matches Settings.
+     * option over AP_Rewrite's request cache. An allowlisted request host
+     * replaces the scheme and host of that base. The stored option is not written.
      *
      * @param array<string, string> $query
      */
@@ -1545,6 +1546,13 @@ class AP_Registration
         }
         if ($site === '' && defined('AP_SITEURL') && is_string(AP_SITEURL) && AP_SITEURL !== '') {
             $site = (string) AP_SITEURL;
+        }
+        if ($site !== '') {
+            $site = rtrim($site, '/');
+            // Request host may replace scheme and host. The stored option is not written.
+            if (class_exists('AP_Alt_Host', false)) {
+                $site = AP_Alt_Host::applyToBase($site, $db);
+            }
         }
 
         $base = '';

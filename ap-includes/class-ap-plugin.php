@@ -161,7 +161,13 @@ class AP_Plugin
     public static function pluginsUrl(?AP_DB $db = null): string
     {
         if (defined('AP_CONTENT_URL') && is_string(AP_CONTENT_URL) && AP_CONTENT_URL !== '') {
-            return rtrim((string) AP_CONTENT_URL, '/') . '/plugins';
+            $url = rtrim((string) AP_CONTENT_URL, '/') . '/plugins';
+            // Follow the request host when this constant names the stored home host.
+            if (class_exists('AP_Alt_Host', false)) {
+                $url = AP_Alt_Host::applyToUrl($url, $db);
+            }
+
+            return $url;
         }
 
         if (class_exists('AP_Rewrite', false)) {

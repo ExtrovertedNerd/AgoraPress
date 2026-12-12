@@ -334,17 +334,31 @@ HTACCESS
             return self::$baseurlOverride;
         }
         if (defined('AP_UPLOADS_URL') && is_string(AP_UPLOADS_URL) && AP_UPLOADS_URL !== '') {
-            return rtrim((string) AP_UPLOADS_URL, '/');
+            $uploads = rtrim((string) AP_UPLOADS_URL, '/');
+            // Follow the request host when this constant names the stored home host.
+            if (class_exists('AP_Alt_Host', false)) {
+                $uploads = AP_Alt_Host::applyToUrl($uploads);
+            }
+
+            return $uploads;
         }
 
         $site = '';
         if (defined('AP_SITEURL') && is_string(AP_SITEURL) && AP_SITEURL !== '') {
             $site = rtrim((string) AP_SITEURL, '/');
+            // Follow the request host when this constant names the stored home host.
+            if (class_exists('AP_Alt_Host', false)) {
+                $site = AP_Alt_Host::applyToUrl($site);
+            }
         }
 
         $contentUrl = '';
         if (defined('AP_CONTENT_URL') && is_string(AP_CONTENT_URL) && AP_CONTENT_URL !== '') {
             $contentUrl = rtrim((string) AP_CONTENT_URL, '/');
+            // Follow the request host when this constant names the stored home host.
+            if (class_exists('AP_Alt_Host', false)) {
+                $contentUrl = AP_Alt_Host::applyToUrl($contentUrl);
+            }
         } elseif ($site !== '') {
             $contentUrl = $site . '/ap-content';
         }

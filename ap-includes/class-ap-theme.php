@@ -1240,6 +1240,10 @@ class AP_Theme
 
         if (defined('AP_CONTENT_URL') && is_string(AP_CONTENT_URL) && AP_CONTENT_URL !== '') {
             $base = rtrim((string) AP_CONTENT_URL, '/') . '/themes';
+            // Follow the request host when this constant names the stored home host.
+            if (class_exists('AP_Alt_Host', false)) {
+                $base = AP_Alt_Host::applyToUrl($base, $db);
+            }
         } elseif (class_exists('AP_Rewrite', false)) {
             $home = AP_Rewrite::homeUrl('', $db);
             $base = rtrim($home, '/') . '/ap-content/themes';

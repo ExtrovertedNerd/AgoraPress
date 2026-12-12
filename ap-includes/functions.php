@@ -3201,7 +3201,13 @@ function ap_resolve_home_base(?AP_DB $db = null): string
         $home = (string) AP_SITEURL;
     }
 
-    return rtrim($home, '/');
+    $home = rtrim($home, '/');
+    // Request host may replace scheme and host. The stored option is not written.
+    if (class_exists('AP_Alt_Host', false)) {
+        $home = AP_Alt_Host::applyToBase($home, $db);
+    }
+
+    return $home;
 }
 
 /**
@@ -3216,7 +3222,13 @@ function ap_resolve_site_base(?AP_DB $db = null): string
         $site = (string) AP_SITEURL;
     }
 
-    return rtrim($site, '/');
+    $site = rtrim($site, '/');
+    // Request host may replace scheme and host. The stored option is not written.
+    if (class_exists('AP_Alt_Host', false)) {
+        $site = AP_Alt_Host::applyToBase($site, $db);
+    }
+
+    return $site;
 }
 
 /**
