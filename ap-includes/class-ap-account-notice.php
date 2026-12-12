@@ -349,7 +349,16 @@ class AP_Account_Notice
             return '';
         }
 
-        $url = AP_Registration::loginActionUrl('lostpassword', [], $db);
+        // The lost-password link in mail stays on the stored clearnet URL.
+        $build = static function () use ($db): string {
+            return AP_Registration::loginActionUrl('lostpassword', [], $db);
+        };
+        if (!class_exists('AP_Alt_Host', false)) {
+            $url = $build();
+        } else {
+            $built = AP_Alt_Host::runStored($build);
+            $url = is_string($built) ? $built : '';
+        }
         $url = self::oneLine($url);
         if ($url === '') {
             return '';

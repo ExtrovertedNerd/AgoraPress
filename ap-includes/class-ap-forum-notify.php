@@ -575,6 +575,9 @@ class AP_Forum_Notify
     /**
      * Subject + text/plain body for one reply, including a signed unsubscribe URL.
      *
+     * Topic links stay on the stored clearnet URL. The unsubscribe link is
+     * built by {@see unsubscribeUrl()} and is not rewritten here.
+     *
      * @return array{subject: string, message: string}|null
      */
     public static function composeReplyMail(
@@ -582,6 +585,29 @@ class AP_Forum_Notify
         object $post,
         int $userId,
         ?AP_DB $db = null
+    ): ?array {
+        $build = static function () use ($topic, $post, $userId, $db): ?array {
+            return self::composeReplyMailBody($topic, $post, $userId, $db);
+        };
+        if (!class_exists('AP_Alt_Host', false)) {
+            return $build();
+        }
+
+        $mail = AP_Alt_Host::runStored($build);
+
+        return is_array($mail) ? $mail : null;
+    }
+
+    /**
+     * Reply mail built with the alternate-host resolver off.
+     *
+     * @return array{subject: string, message: string}|null
+     */
+    private static function composeReplyMailBody(
+        object $topic,
+        object $post,
+        int $userId,
+        ?AP_DB $db
     ): ?array {
         $topicId = (int) ($topic->topic_id ?? 0);
         if ($topicId < 1 || $userId < 1) {
@@ -633,6 +659,7 @@ class AP_Forum_Notify
      *
      * Fewer than two usable posts → null (caller may fall back to
      * {@see composeReplyMail()}). Same unsubscribe token as a single reply.
+     * Topic links stay on the stored clearnet URL.
      *
      * @param list<object> $posts Approved replies, oldest first.
      *
@@ -643,6 +670,31 @@ class AP_Forum_Notify
         array $posts,
         int $userId,
         ?AP_DB $db = null
+    ): ?array {
+        $build = static function () use ($topic, $posts, $userId, $db): ?array {
+            return self::composeDigestMailBody($topic, $posts, $userId, $db);
+        };
+        if (!class_exists('AP_Alt_Host', false)) {
+            return $build();
+        }
+
+        $mail = AP_Alt_Host::runStored($build);
+
+        return is_array($mail) ? $mail : null;
+    }
+
+    /**
+     * Digest mail built with the alternate-host resolver off.
+     *
+     * @param list<object> $posts Approved replies, oldest first.
+     *
+     * @return array{subject: string, message: string}|null
+     */
+    private static function composeDigestMailBody(
+        object $topic,
+        array $posts,
+        int $userId,
+        ?AP_DB $db
     ): ?array {
         $topicId = (int) ($topic->topic_id ?? 0);
         if ($topicId < 1 || $userId < 1) {

@@ -127,6 +127,24 @@ class AP_Sitemap
      */
     public static function getSitemapLink(string $type = 'index', int $page = 1, ?AP_DB $db = null): string
     {
+        // Sitemap URLs stay on the stored clearnet URL.
+        $build = static function () use ($type, $page, $db): string {
+            return self::sitemapLinkBody($type, $page, $db);
+        };
+        if (!class_exists('AP_Alt_Host', false)) {
+            return $build();
+        }
+
+        $url = AP_Alt_Host::runStored($build);
+
+        return is_string($url) ? $url : '';
+    }
+
+    /**
+     * Sitemap URL built with the alternate-host resolver off.
+     */
+    private static function sitemapLinkBody(string $type, int $page, ?AP_DB $db): string
+    {
         $type = self::normalizeType($type);
         $page = max(1, $page);
         $pretty = class_exists('AP_Rewrite', false) && AP_Rewrite::usingPermalinks($db);
@@ -253,6 +271,23 @@ class AP_Sitemap
      */
     public static function buildIndex(?AP_DB $db = null): string
     {
+        $build = static function () use ($db): string {
+            return self::sitemapIndexBody($db);
+        };
+        if (!class_exists('AP_Alt_Host', false)) {
+            return $build();
+        }
+
+        $xml = AP_Alt_Host::runStored($build);
+
+        return is_string($xml) ? $xml : '';
+    }
+
+    /**
+     * Sitemap index built with the alternate-host resolver off.
+     */
+    private static function sitemapIndexBody(?AP_DB $db): string
+    {
         $entries = [];
         foreach (self::activeProviders($db) as $provider) {
             $total = self::countProvider($provider, $db);
@@ -296,6 +331,23 @@ class AP_Sitemap
      */
     public static function buildProvider(string $type, int $page = 1, ?AP_DB $db = null): string
     {
+        $build = static function () use ($type, $page, $db): string {
+            return self::sitemapProviderBody($type, $page, $db);
+        };
+        if (!class_exists('AP_Alt_Host', false)) {
+            return $build();
+        }
+
+        $xml = AP_Alt_Host::runStored($build);
+
+        return is_string($xml) ? $xml : '';
+    }
+
+    /**
+     * Provider urlset built with the alternate-host resolver off.
+     */
+    private static function sitemapProviderBody(string $type, int $page, ?AP_DB $db): string
+    {
         $type = self::normalizeType($type);
         $page = max(1, $page);
         $urls = self::fetchProviderUrls($type, $page, $db);
@@ -319,6 +371,23 @@ class AP_Sitemap
      * Build robots.txt body.
      */
     public static function buildRobots(?AP_DB $db = null): string
+    {
+        $build = static function () use ($db): string {
+            return self::robotsBody($db);
+        };
+        if (!class_exists('AP_Alt_Host', false)) {
+            return $build();
+        }
+
+        $body = AP_Alt_Host::runStored($build);
+
+        return is_string($body) ? $body : '';
+    }
+
+    /**
+     * robots.txt body built with the alternate-host resolver off.
+     */
+    private static function robotsBody(?AP_DB $db): string
     {
         $lines = [];
         $lines[] = 'User-agent: *';

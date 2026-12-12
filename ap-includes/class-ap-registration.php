@@ -1454,32 +1454,54 @@ class AP_Registration
 
     /**
      * Absolute URL for email verification.
+     *
+     * The link in verification mail stays on the stored clearnet URL.
      */
     public static function verificationUrl(AP_User $user, string $plainKey, ?AP_DB $db = null): string
     {
-        return self::loginActionUrl(
-            'verifyemail',
-            [
-                'login' => $user->user_login,
-                'key' => $plainKey,
-            ],
-            $db
-        );
+        $build = static function () use ($user, $plainKey, $db): string {
+            return self::loginActionUrl(
+                'verifyemail',
+                [
+                    'login' => $user->user_login,
+                    'key' => $plainKey,
+                ],
+                $db
+            );
+        };
+        if (!class_exists('AP_Alt_Host', false)) {
+            return $build();
+        }
+
+        $url = AP_Alt_Host::runStored($build);
+
+        return is_string($url) ? $url : '';
     }
 
     /**
      * Absolute URL for password reset form.
+     *
+     * The link in password-reset mail stays on the stored clearnet URL.
      */
     public static function passwordResetUrl(AP_User $user, string $plainKey, ?AP_DB $db = null): string
     {
-        return self::loginActionUrl(
-            'rp',
-            [
-                'login' => $user->user_login,
-                'key' => $plainKey,
-            ],
-            $db
-        );
+        $build = static function () use ($user, $plainKey, $db): string {
+            return self::loginActionUrl(
+                'rp',
+                [
+                    'login' => $user->user_login,
+                    'key' => $plainKey,
+                ],
+                $db
+            );
+        };
+        if (!class_exists('AP_Alt_Host', false)) {
+            return $build();
+        }
+
+        $url = AP_Alt_Host::runStored($build);
+
+        return is_string($url) ? $url : '';
     }
 
     /**

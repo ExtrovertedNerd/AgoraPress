@@ -115,6 +115,24 @@ class AP_Seo
      */
     public static function getCanonicalUrl(?AP_Query $query = null, ?AP_DB $db = null): string
     {
+        // Canonical and og:url stay on the stored clearnet URL.
+        $build = static function () use ($query, $db): string {
+            return self::canonicalUrlBody($query, $db);
+        };
+        if (!class_exists('AP_Alt_Host', false)) {
+            return $build();
+        }
+
+        $url = AP_Alt_Host::runStored($build);
+
+        return is_string($url) ? $url : '';
+    }
+
+    /**
+     * Canonical URL built with the alternate-host resolver off.
+     */
+    private static function canonicalUrlBody(?AP_Query $query, ?AP_DB $db): string
+    {
         $query = $query ?? self::mainQuery();
         $db = self::resolveDb($db);
         $url = '';
@@ -220,7 +238,7 @@ class AP_Seo
             }
             $description = self::descriptionForPost($post, $db);
             $type = ((string) $post->post_type === 'page') ? 'website' : 'article';
-            $image = self::featuredImageUrl($post, $db);
+            $image = self::storedFeaturedImageUrl($post, $db);
 
             if ($type === 'article') {
                 $pub = self::w3cDate((string) $post->post_date_gmt, (string) $post->post_date);
@@ -463,6 +481,55 @@ class AP_Seo
         }
 
         return '';
+    }
+
+    /**
+     * Featured image on the stored clearnet base.
+     *
+     * Resolved with the resolver off so a constant-built URL keeps its host.
+     * A relative URL is prefixed with the stored home base, including any path.
+     */
+    private static function storedFeaturedImageUrl(AP_Post $post, ?AP_DB $db): string
+    {
+        $resolve = static function () use ($post, $db): string {
+            return self::absoluteStoredImageUrl(self::featuredImageUrl($post, $db), $db);
+        };
+        if (!class_exists('AP_Alt_Host', false)) {
+            return $resolve();
+        }
+
+        $url = AP_Alt_Host::runStored($resolve);
+
+        return is_string($url) ? $url : '';
+    }
+
+    /**
+     * Prefix a relative image URL with the stored clearnet base.
+     *
+     * Call this inside AP_Alt_Host::runStored when that class is loaded, so
+     * the base is the stored home URL and not the request host.
+     */
+    private static function absoluteStoredImageUrl(string $url, ?AP_DB $db): string
+    {
+        if ($url === '' || self::imageUrlIsAbsolute($url)) {
+            return $url;
+        }
+
+        $base = self::homeUrl($db);
+        if ($base === '') {
+            return $url;
+        }
+
+        return $base . '/' . ltrim($url, '/');
+    }
+
+    private static function imageUrlIsAbsolute(string $url): bool
+    {
+        if (str_starts_with($url, '//')) {
+            return true;
+        }
+
+        return preg_match('#^[a-z][a-z0-9+.-]*:#i', $url) === 1;
     }
 
     private static function featuredImageUrl(AP_Post $post, ?AP_DB $db): string
