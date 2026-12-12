@@ -23,6 +23,8 @@ use AP_Sitemap;
 use AP_Taxonomy;
 use PDO;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(AP_Seo::class)]
@@ -163,6 +165,8 @@ final class AltHostSeoTest extends TestCase
         $this->assertOptionsUntouched();
     }
 
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
     public function testOgImageAndTwitterImageStayStoredOnAlternateHost(): void
     {
         $this->useHost('a.onion');
