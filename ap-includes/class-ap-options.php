@@ -518,7 +518,7 @@ class AP_Options
         if (class_exists('AP_Settings', false)) {
             // Prefer Settings API sanitizers when available.
             $map = [
-                'blogname', 'blogdescription', 'siteurl', 'home', 'admin_email',
+                'blogname', 'blogdescription', 'siteurl', 'home', 'alternate_hosts', 'admin_email',
                 'users_can_register', 'require_email_verification', 'registration_captcha',
                 'reserved_usernames',
                 'default_role',

@@ -403,6 +403,9 @@ class AP_Rewrite
         self::$requestPath = '';
         self::$didMatch = false;
         self::$optionCache = [];
+        if (class_exists('AP_Alt_Host', false)) {
+            AP_Alt_Host::reset();
+        }
     }
 
     // -------------------------------------------------------------------------

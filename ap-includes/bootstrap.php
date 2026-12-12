@@ -368,6 +368,8 @@ function ap_bootstrap(): void
     require_once AP_ABSPATH . 'ap-includes/class-ap-avatar.php';
     // Content query (WP_Query-inspired main loop + secondary queries).
     require_once AP_ABSPATH . 'ap-includes/class-ap-query.php';
+    // Alternate hosts (allowlisted clearnet, Tor, and I2P names) resolved per request.
+    require_once AP_ABSPATH . 'ap-includes/class-ap-alt-host.php';
     // Permalinks + rewrite rules (pretty URLs → query vars, link builders).
     require_once AP_ABSPATH . 'ap-includes/class-ap-rewrite.php';
     // Theme loader + classic template hierarchy.

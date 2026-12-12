@@ -60,6 +60,7 @@ $blogdescription = (string) AP_Options::get('blogdescription', '', $db);
 $siteIcon = AP_Options::siteIcon($db);
 $siteurl = (string) AP_Options::get('siteurl', '', $db);
 $home = (string) AP_Options::get('home', '', $db);
+$alternateHosts = (string) AP_Options::get('alternate_hosts', '', $db);
 $adminEmail = (string) AP_Options::get('admin_email', '', $db);
 $canRegister = (string) AP_Options::get('users_can_register', '0', $db) === '1';
 $requireVerify = (string) AP_Options::get('require_email_verification', '1', $db) === '1';
@@ -171,6 +172,19 @@ require __DIR__ . '/admin-header.php';
             <input type="url" name="home" id="home" class="regular-text"
                 value="<?php echo ap_esc_attr($home); ?>" placeholder="https://example.com">
             <span class="ap-help">Public front-end URL visitors use.</span>
+        </p>
+        <p class="ap-field">
+            <label for="alternate_hosts">Alternate hosts</label>
+            <textarea name="alternate_hosts" id="alternate_hosts" class="large-text" rows="6"
+                placeholder="http://abcdef.onion"><?php echo ap_esc_textarea($alternateHosts); ?></textarea>
+            <span class="ap-help">
+                One entry per line.
+                <code>http://abcdef.onion</code> or <code>https://example.net</code>
+                answers on that host.
+                <code>alias.local=http://target.b32.i2p</code>
+                answers on the target when the request host is the alias.
+                The stored clearnet URL is unchanged.
+            </span>
         </p>
         <p class="ap-field">
             <label for="admin_email">Administration Email</label>

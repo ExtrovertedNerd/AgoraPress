@@ -559,6 +559,12 @@ class AP_Settings
             'default' => '',
             'sanitize_callback' => [self::class, 'sanitizeUrlOption'],
         ]);
+        self::registerSetting('general', 'alternate_hosts', [
+            'type' => 'string',
+            'default' => '',
+            'description' => 'Extra hosts this install answers on (one http(s) URL or alias=URL per line).',
+            'sanitize_callback' => [AP_Alt_Host::class, 'sanitizeList'],
+        ]);
         self::registerSetting('general', 'admin_email', [
             'type' => 'string',
             'default' => '',
