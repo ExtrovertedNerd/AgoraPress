@@ -543,6 +543,114 @@ into public docs or tickets.
 
 ---
 
+## Alternate hosts
+
+One install can answer on extra hosts (another clearnet name, a Tor onion
+name, or an I2P name) without a second database and without changing the
+stored Site Address. Settings > General
+(`ap-admin/options-general.php`) has a textarea **Alternate hosts**
+(option `alternate_hosts`, default empty). The save still uses the General
+nonce and `manage_options`. An empty save clears the list. If the field is
+omitted, the stored value is kept.
+
+**Source:** `ap-includes/class-ap-alt-host.php` (`AP_Alt_Host`),
+`AP_Settings` group `general`, `AP_Options::updateGeneralSettings()`.
+
+The saved list is the only trust root. Nothing here writes `home`,
+`siteurl`, or any other option, and https is never forced. The scheme and
+host in a generated URL come from the saved entry, not from the request.
+The match is an exact case-insensitive compare of the plain `Host` header
+to a saved key. `X-Forwarded-Host` and every other host header are ignored.
+Trust model: [security.md](security.md#alternate-hosts).
+
+### Line forms
+
+One entry per line. Two forms:
+
+| Line | Request `Host` | URLs use |
+|------|----------------|----------|
+| `http://name.example` or `https://example.net` | that host | that scheme and host |
+| `alias.example=http://other.example` | the alias (`alias.example`) | the scheme and host on the right (`other.example`) |
+
+The alias form is the host-override case: the browser sends a local alias,
+and the public name is the target. A stored base such as
+`https://example.com/blog` keeps the `/blog` path; only the scheme and host
+change. A valid save is stored in lowercase, one entry per line.
+
+A rejected save keeps the previous value. The error names the line number
+and does not echo the line. Rejected: more than 20 lines, a line over 255
+characters, more than 4096 bytes, a control character, a scheme other than
+`http` or `https`, a path, query, fragment, userinfo, port, wildcard, or
+whitespace, an IP literal, a host with no dot, a label that is not
+`[a-z0-9-]` (1 to 63 characters, not starting or ending with `-`), a host
+over 253 characters, a duplicate key or a duplicate target, or a key or
+target equal to the host of the stored `home` or `siteurl`.
+
+### What follows the request host
+
+When `Host` matches an entry or alias:
+
+- Home and site URLs, and theme, plugin, and media URLs built from them.
+- `AP_CONTENT_URL`, `AP_UPLOADS_URL`, and `AP_SITEURL` when the constant
+  names the stored clearnet host. A constant that names some other host is
+  left as written.
+- Log in and Register links.
+- Redirect targets after a POST (topic notices, comment redirects). The
+  scheme stays the scheme on the saved line.
+- Feed links follow the host that served the feed. That includes the
+  channel link, item links, and the `rel="self"` link, for the site RSS
+  and Atom feeds and the forum feeds. Pinning those links to the stored
+  clearnet URL would send a reader on the extra host back to the clearnet
+  site.
+- Image URLs built for the page itself (theme and content) follow the host.
+
+### What stays on the stored URL
+
+These stay on the stored clearnet `home` / `siteurl` even when the page
+was served on an alternate host:
+
+- The stored `home` and `siteurl` option values.
+- The canonical URL and `og:url`.
+- `og:image` and `twitter:image`. Link-preview images are for crawlers
+  that fetch the clearnet host, so both stay absolute on the stored
+  clearnet base, including a subdirectory path. They do not switch to the
+  alternate host.
+- XML sitemaps and the robots `Sitemap:` line.
+- Mail links: forum reply and digest, verification, password reset,
+  account notice, and the unsubscribe link.
+- Page-cache purge URLs.
+- Site Health and Hall of Fame reads of the stored addresses.
+
+### Known limits and web server
+
+- Absolute clearnet URLs already stored in post content, menus, or widgets
+  are not rewritten. A page on an alternate host that embeds such an image
+  still requests the clearnet host. Check that content before you publish
+  the extra address.
+- Core does not page-cache a response while an alternate host is active
+  (`AP_Page_Cache::shouldCacheRequest()` is false, and that refusal is not
+  filterable). `AP_Page_Cache::start()` can still load an
+  `advanced-cache.php` drop-in, when `AP_CACHE` is on, before the host is
+  known. A drop-in that keys only on the URL path can store one host's
+  page and serve it on another.
+- The web server must pass `Host` unchanged. AgoraPress does not read
+  `X-Forwarded-Host`.
+- The web server must not send `X-Forwarded-Proto: https` on a
+  hidden-service host. The session cookie has no `Domain`, so it stays on
+  the host that set it. Its `Secure` flag follows `HTTPS` or
+  `X-Forwarded-Proto`. Sending that header on a host that is not TLS marks
+  the cookie Secure, and the browser will not send it back.
+- An unlisted or spoofed `Host` gets the stored URL, exactly as a request
+  with no alternate list does. That includes an unknown name, a port, an
+  empty value, a trailing dot, a comma, control characters, a value over
+  253 characters, and a name that only ends with a listed host. The
+  request host is never copied into a URL, the database, or a log.
+- Admin screens are unchanged. An absolute admin redirect is still allowed
+  only for the host of the stored site URL. Do not serve `/ap-admin/` on
+  an alternate host.
+
+---
+
 ## Related documentation
 
 | Doc | Why |
@@ -553,7 +661,7 @@ into public docs or tickets.
 | [cli.md](cli.md) | Built-in `ap-cli` after install |
 | [updates.md](updates.md) | `version.json`, Update Core, `db migrate` |
 | [admin.md](admin.md) | `/ap-admin/` screens |
-| [security.md](security.md) | Deny rules, nonces, no telemetry |
+| [security.md](security.md#alternate-hosts) | Deny rules, nonces, no telemetry, alternate-host trust model |
 | [troubleshooting.md](troubleshooting.md) | Symptom → check |
 | [schema.md](schema.md) | Tables, migrations, prefix, drivers |
 | [forums.md](forums.md) | Forum module after Settings → Modules |

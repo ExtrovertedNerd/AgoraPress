@@ -12,7 +12,13 @@ Older releases (**0.3.11-beta** through **0.3.9-beta**, and **0.3.8-beta** throu
 
 ### Added
 
+- `alternate_hosts`.
+- Settings field.
+
 ### Changed
+### Security
+
+- Unlisted or spoofed Host gets the stored URL.
 
 ## [0.4.2-beta] - 2026-12-07
 

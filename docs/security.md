@@ -808,11 +808,28 @@ REST master switch: option `rest_api_enabled` (default on). Set `0` to disable
 
 ---
 
+## Alternate hosts
+
+Settings > General can allow extra hosts for the same install
+(`alternate_hosts`). The saved list is the only trust root. A request uses
+an alternate host only when its plain `Host` header exactly matches a saved
+entry or alias. An unlisted or spoofed `Host` gets the stored clearnet URL
+and is never reflected into a link, the database, or a log. The web server
+must pass `Host` unchanged and must not send `X-Forwarded-Proto: https` on
+a hidden-service host. The session cookie `Secure` flag follows that header
+([Auth cookies and rate limits](#auth-cookies-and-rate-limits)).
+
+Line forms, what follows the request host (feeds included), what stays on
+the stored URL (`og:image` included), and the other limits:
+[install.md](install.md#alternate-hosts).
+
+---
+
 ## Related docs
 
 | Need | Doc |
 |------|-----|
-| Permissions, installer CSRF, post-install | [install.md](install.md) |
+| Permissions, installer CSRF, post-install, alternate hosts | [install.md](install.md#alternate-hosts) |
 | Front controller; deny rules in the same files | [rewrites.md](rewrites.md) |
 | Version check / updater, no site identity | [updates.md](updates.md) |
 | Capabilities | [roles.md](roles.md) |
