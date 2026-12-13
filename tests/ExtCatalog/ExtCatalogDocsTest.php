@@ -148,7 +148,7 @@ final class ExtCatalogDocsTest extends TestCase
         $this->assertSame(1, substr_count($t, '## [Unreleased]'));
         $this->assertSame(1, substr_count($t, '## [0.4.2-beta]'));
         $this->assertStringContainsString(
-            'Core version: `AP_VERSION` in `ap-includes/version.php` (currently **0.4.2-beta**).',
+            'Core version: `AP_VERSION` in `ap-includes/version.php` (currently **0.4.3-beta**).',
             $t
         );
     }
