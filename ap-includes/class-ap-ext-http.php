@@ -168,7 +168,6 @@ final class AP_Ext_Http
                 $body .= $data;
                 return strlen($data);
             },
-            CURLOPT_RETURNTRANSFER => true,
         ]);
 
         curl_exec($ch);

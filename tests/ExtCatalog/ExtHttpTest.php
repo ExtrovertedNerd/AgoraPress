@@ -143,4 +143,19 @@ final class ExtHttpTest extends TestCase
         $this->assertSame('', $big['body']);
         $this->assertSame('too_large', AP_Ext_Http::get($url, 10, $make(0, '', 'too_large'))['error']);
     }
+
+    /**
+     * Regression (HOTK-21): CURLOPT_RETURNTRANSFER set after CURLOPT_WRITEFUNCTION
+     * replaces the write callback, so the real transport returned HTTP 200 with an
+     * empty body and every catalog fetch failed as bad_format.
+     */
+    public function testCurlTransportDoesNotOverrideItsWriteCallback(): void
+    {
+        $src = (string) file_get_contents(dirname(__DIR__, 2) . '/ap-includes/class-ap-ext-http.php');
+        $start = strpos($src, 'function curlTransport');
+        $this->assertNotFalse($start);
+        $body = substr($src, (int) $start);
+        $this->assertStringContainsString('CURLOPT_WRITEFUNCTION', $body);
+        $this->assertStringNotContainsString('CURLOPT_RETURNTRANSFER', $body);
+    }
 }
