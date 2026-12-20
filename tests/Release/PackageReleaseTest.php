@@ -163,6 +163,67 @@ final class PackageReleaseTest extends TestCase
         $zip->close();
     }
 
+    public function testAiderFilesAreExcludedFromZip(): void
+    {
+        if (!class_exists(ZipArchive::class)) {
+            $this->markTestSkipped('ZipArchive not available');
+        }
+
+        $planted = [
+            '.aider.chat.history.md',
+            '.aider.input.history',
+            'ap-includes/.aider.chat.history.md',
+            '.aider.tags.cache.v4/cache.db-journal.txt',
+        ];
+        $created = [];
+        $createdDirs = [];
+        try {
+            foreach ($planted as $rel) {
+                $abs = $this->root . '/' . $rel;
+                if (file_exists($abs)) {
+                    continue; // never overwrite a real local file
+                }
+                $dir = dirname($abs);
+                if (!is_dir($dir)) {
+                    $this->assertTrue(mkdir($dir, 0700, true));
+                    $createdDirs[] = $dir;
+                }
+                $this->assertNotFalse(file_put_contents($abs, "aider leftover\n"));
+                $created[] = $abs;
+            }
+            $this->assertNotSame([], $created, 'No aider test files could be planted');
+
+            $out = $this->workDir . '/dist-aider';
+            [$exit, $stdout, $stderr] = $this->runPackage([
+                '--output-dir=' . $out,
+                '--version=9.9.9-aider',
+                '--json',
+            ]);
+            $this->assertSame(0, $exit, $stderr . $stdout);
+
+            $zip = new ZipArchive();
+            $this->assertTrue($zip->open($out . '/AgoraPress-9.9.9-aider.zip') === true);
+            for ($i = 0; $i < $zip->numFiles; $i++) {
+                $name = (string) $zip->getNameIndex($i);
+                foreach (explode('/', $name) as $part) {
+                    $this->assertFalse(
+                        str_starts_with($part, '.aider.'),
+                        "Aider file shipped in release zip: {$name}"
+                    );
+                }
+            }
+            $this->assertNotFalse($zip->locateName('AgoraPress/index.php'));
+            $zip->close();
+        } finally {
+            foreach ($created as $abs) {
+                @unlink($abs);
+            }
+            foreach (array_reverse($createdDirs) as $dir) {
+                @rmdir($dir);
+            }
+        }
+    }
+
     public function testPackageIsRecognizedByCoreUpdaterDetectPackageRoot(): void
     {
         if (!class_exists(ZipArchive::class)) {

@@ -125,6 +125,57 @@ def test_builds_zip_and_excludes_dev_paths() -> None:
             assert all(".." not in n for n in names)
 
 
+def test_aider_files_are_excluded_from_zip() -> None:
+    planted = [
+        ".aider.chat.history.md",
+        ".aider.input.history",
+        "ap-includes/.aider.chat.history.md",
+        ".aider.tags.cache.v4/cache.db-journal.txt",
+    ]
+    created: list[Path] = []
+    created_dirs: list[Path] = []
+    try:
+        for rel in planted:
+            path = ROOT / rel
+            if path.exists():
+                continue  # never overwrite a real local file
+            if not path.parent.is_dir():
+                path.parent.mkdir(parents=True)
+                created_dirs.append(path.parent)
+            path.write_text("aider leftover\n", encoding="utf-8")
+            created.append(path)
+        assert created, "No aider test files could be planted"
+
+        with tempfile.TemporaryDirectory(prefix="ap-pkg-aider-") as tmp:
+            out = Path(tmp) / "dist"
+            proc = subprocess.run(
+                [
+                    "php",
+                    str(SCRIPT),
+                    f"--output-dir={out}",
+                    "--version=0.0.0-aider",
+                    "--json",
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            assert proc.returncode == 0, proc.stdout + proc.stderr
+            with zipfile.ZipFile(out / "AgoraPress-0.0.0-aider.zip") as zf:
+                names = zf.namelist()
+            assert "AgoraPress/index.php" in names
+            leaked = [
+                n for n in names if any(part.startswith(".aider.") for part in n.split("/"))
+            ]
+            assert leaked == [], f"Aider files shipped in release zip: {leaked}"
+    finally:
+        for path in created:
+            path.unlink(missing_ok=True)
+        for d in reversed(created_dirs):
+            if d.is_dir() and not any(d.iterdir()):
+                d.rmdir()
+
+
 def test_changelog_and_readme_document_packaging() -> None:
     changelog = CHANGELOG.read_text(encoding="utf-8")
     archive = CHANGELOG_ARCHIVE.read_text(encoding="utf-8")

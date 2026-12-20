@@ -504,6 +504,14 @@ function shouldExcludeRelative(string $relative, bool $isDir): bool
         return true;
     }
 
+    // Aider local history/cache files (.aider.chat.history.md, .aider.input.history, ...),
+    // at the root or nested, including anything inside a .aider.* cache directory.
+    foreach ($parts as $part) {
+        if (str_starts_with($part, '.aider.')) {
+            return true;
+        }
+    }
+
     // Runtime SQLite / DB files (demo install leftovers must never ship).
     if (preg_match('/\.(sqlite3?|db)$/i', $base) === 1) {
         return true;
