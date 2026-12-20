@@ -200,13 +200,13 @@ def test_unreleased_section_remains(changelog_text: str) -> None:
     assert re.search(r"(?im)^###\s+Changed\s*$", body)
 
 
-def test_0313_beta_documents_plugin_zip_installer(changelog_text: str) -> None:
+def test_0313_beta_documents_plugin_zip_installer(archive_text: str) -> None:
     heading = re.search(
         r"(?im)^##\s+\[0\.3\.13-beta\]\s+-\s+2026-10-31\s*$",
-        changelog_text,
+        archive_text,
     )
     assert heading, "Missing dated ## [0.3.13-beta] - 2026-10-31 heading"
-    body = _section_body(changelog_text, "0.3.13-beta")
+    body = _section_body(archive_text, "0.3.13-beta")
     assert re.search(r"(?im)^###\s+Package\s*$", body)
     assert re.search(r"(?im)^###\s+Added\s*$", body)
     assert re.search(r"(?im)^###\s+Changed\s*$", body)
@@ -266,8 +266,8 @@ def test_0313_beta_documents_plugin_zip_installer(changelog_text: str) -> None:
     assert "**14**" in body or " 14" in body
 
 
-def test_0313_beta_documents_profile_reauthentication(changelog_text: str) -> None:
-    body = _section_body(changelog_text, "0.3.13-beta")
+def test_0313_beta_documents_profile_reauthentication(archive_text: str) -> None:
+    body = _section_body(archive_text, "0.3.13-beta")
     assert re.search(r"(?im)^###\s+Security\s*$", body), (
         "[0.3.13-beta] should have a Security heading"
     )
@@ -305,8 +305,8 @@ def test_0313_beta_documents_profile_reauthentication(changelog_text: str) -> No
         assert phrase in lower, f"[0.3.13-beta] Security should mention {phrase}"
 
 
-def test_0313_beta_documents_security_fixes(changelog_text: str) -> None:
-    body = _section_body(changelog_text, "0.3.13-beta")
+def test_0313_beta_documents_security_fixes(archive_text: str) -> None:
+    body = _section_body(archive_text, "0.3.13-beta")
     assert re.search(r"(?im)^###\s+Security\s*$", body)
     assert re.search(r"(?im)^###\s+Fixed\s*$", body)
     fixed = re.search(
@@ -376,13 +376,13 @@ def test_038_beta_documents_absolute_mail_links(archive_text: str) -> None:
     assert "verification" in lower and "reset" in lower
 
 
-def test_0314_beta_documents_apache_htaccess(changelog_text: str) -> None:
+def test_0314_beta_documents_apache_htaccess(archive_text: str) -> None:
     heading = re.search(
         r"(?im)^##\s+\[0\.3\.14-beta\]\s+-\s+2026-10-31\s*$",
-        changelog_text,
+        archive_text,
     )
     assert heading, "Missing dated ## [0.3.14-beta] - 2026-10-31 heading"
-    body = _section_body(changelog_text, "0.3.14-beta")
+    body = _section_body(archive_text, "0.3.14-beta")
     assert re.search(r"(?im)^###\s+Package\s*$", body)
     assert re.search(r"(?im)^###\s+Fixed\s*$", body)
     assert "0.3.14-beta" in body
@@ -481,15 +481,27 @@ def test_043_beta_documents_alternate_hosts(changelog_text: str) -> None:
         assert phrase in lower, f"[0.4.3-beta] should mention {phrase}"
 
 
-def test_current_ap_version_is_043_beta() -> None:
+def test_044_beta_documents_catalog_fetch_fix(changelog_text: str) -> None:
+    heading = re.search(
+        r"(?im)^##\s+\[0\.4\.4-beta\]\s+-\s+2026-12-19\s*$",
+        changelog_text,
+    )
+    assert heading, "Missing dated ## [0.4.4-beta] - 2026-12-19 heading"
+    body = _section_body(changelog_text, "0.4.4-beta")
+    lower = body.lower()
+    for phrase in ("package-release.php", "no telemetry", "catalog", "curltransport"):
+        assert phrase in lower, f"[0.4.4-beta] should mention {phrase}"
+
+
+def test_current_ap_version_is_044_beta() -> None:
     version_php = VERSION_PHP.read_text(encoding="utf-8")
     match = re.search(
         r"define\s*\(\s*['\"]AP_VERSION['\"]\s*,\s*['\"]([^'\"]+)['\"]\s*\)",
         version_php,
     )
     assert match, "ap-includes/version.php should define AP_VERSION"
-    assert match.group(1) == "0.4.3-beta", (
-        "AP_VERSION must be 0.4.3-beta for this release "
+    assert match.group(1) == "0.4.4-beta", (
+        "AP_VERSION must be 0.4.4-beta for this release "
         f"(found {match.group(1)})"
     )
 
