@@ -203,7 +203,7 @@ class AP_Content_Format
         }
 
         $result = preg_replace_callback(
-            '/<\/?([a-zA-Z][a-zA-Z0-9]*)\b([^>]*)>/',
+            '/<\/?([a-zA-Z][a-zA-Z0-9]*(?:-[a-zA-Z0-9]+)*)\b([^>]*)>/',
             static function (array $m) use ($allowedLower): string {
                 $full = $m[0];
                 $tag = strtolower($m[1]);

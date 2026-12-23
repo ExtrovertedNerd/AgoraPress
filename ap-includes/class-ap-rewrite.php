@@ -501,6 +501,11 @@ class AP_Rewrite
             }
         }
 
+        // With the /%postname%/ structure the single-post rule also matches
+        // top-level page paths. When the slug is a page and not a post, use the
+        // page so it renders with the page template instead of single.php.
+        $vars = self::preferPageForPostNameMatch($vars, $path, $db);
+
         // Hierarchical page catch-all may also match post-name paths. Prefer
         // explicit single-post vars when structure matched; otherwise leave pagename.
         // When both name and pagename are empty after a failed match → empty home-ish.
@@ -519,6 +524,80 @@ class AP_Rewrite
         }
 
         self::$queryVars = $vars;
+
+        return $vars;
+    }
+
+    /**
+     * Turn a post-name match into a page request when the path is a top-level page.
+     *
+     * Only applies when the matched vars are a bare `name` (optionally with a
+     * multipage `page`) and the request path is exactly that slug (or
+     * slug/page/N). A published or private non-page entry with the same slug
+     * keeps the post match, so existing post URLs do not change.
+     *
+     * @param array<string, mixed> $vars
+     *
+     * @return array<string, mixed>
+     */
+    private static function preferPageForPostNameMatch(array $vars, string $path, ?AP_DB $db): array
+    {
+        $name = $vars['name'] ?? '';
+        if (!is_string($name) || $name === '' || !empty($vars['pagename']) || !empty($vars['p'])) {
+            return $vars;
+        }
+        foreach (['year', 'monthnum', 'day', 'category_name', 'author_name', 'feed'] as $key) {
+            if (!empty($vars[$key])) {
+                return $vars;
+            }
+        }
+
+        $slugPattern = preg_quote($name, '#');
+        if (preg_match('#^' . $slugPattern . '(?:/page/?[0-9]{1,})?/?$#', $path) !== 1) {
+            return $vars;
+        }
+
+        $db = self::resolveDbOptional($db);
+        if ($db === null) {
+            return $vars;
+        }
+
+        try {
+            $table = $db->quoteIdentifier($db->table('posts'));
+            $page = $db->getVar(
+                'SELECT ' . $db->quoteIdentifier('ID') . ' FROM ' . $table
+                . ' WHERE ' . $db->quoteIdentifier('post_name') . ' = ?'
+                . ' AND ' . $db->quoteIdentifier('post_type') . ' = ?'
+                . ' AND ' . $db->quoteIdentifier('post_parent') . ' = 0'
+                . ' AND ' . $db->quoteIdentifier('post_status') . ' IN (?, ?)'
+                . ' LIMIT 1',
+                [$name, 'page', 'publish', 'private']
+            );
+            if ($page === null || $page === false) {
+                return $vars;
+            }
+            $other = $db->getVar(
+                'SELECT ' . $db->quoteIdentifier('post_type') . ' FROM ' . $table
+                . ' WHERE ' . $db->quoteIdentifier('post_name') . ' = ?'
+                . ' AND ' . $db->quoteIdentifier('post_type') . ' NOT IN (?, ?, ?)'
+                . ' AND ' . $db->quoteIdentifier('post_status') . ' IN (?, ?)'
+                . ' LIMIT 1',
+                [$name, 'page', 'revision', 'attachment', 'publish', 'private']
+            );
+            if ($other !== null && $other !== false) {
+                // Pin the type so a page with the same slug is not listed first.
+                if (empty($vars['post_type']) && is_string($other) && $other !== '') {
+                    $vars['post_type'] = $other;
+                }
+
+                return $vars;
+            }
+        } catch (Throwable) {
+            return $vars;
+        }
+
+        unset($vars['name']);
+        $vars['pagename'] = $name;
 
         return $vars;
     }
