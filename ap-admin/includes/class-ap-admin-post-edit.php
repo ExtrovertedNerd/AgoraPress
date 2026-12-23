@@ -90,6 +90,8 @@ class AP_Admin_Post_Edit
         $excerpt = ap_sanitize_textarea_field((string) ($input['post_excerpt'] ?? ''));
         $slug = ap_sanitize_text_field((string) ($input['post_name'] ?? ''));
         $status = self::normalizeStatus((string) ($input['post_status'] ?? 'draft'));
+        // Status as chosen in the dropdown, before the Publish/Update button override.
+        $dropdownStatus = $status;
         $password = (string) ($input['post_password'] ?? '');
         $commentStatus = !empty($input['comment_status']) ? 'open' : 'closed';
         $parent = (int) ($input['post_parent'] ?? 0);
@@ -124,8 +126,19 @@ class AP_Admin_Post_Edit
 
         // Visibility radios.
         $visibility = (string) ($input['visibility'] ?? '');
+        $visibilityErrors = [];
+        $previousStatus = '';
+        if (!$isNew) {
+            $previousPost = AP_Post::get($id, $db);
+            $previousStatus = $previousPost !== null ? (string) $previousPost->post_status : '';
+        }
+        // An explicit Draft or Pending choice (Status dropdown or Save Draft) wins
+        // over a Private visibility, so a private post can go back to draft.
+        $wantsUnpublished = in_array($status, ['draft', 'pending'], true);
         if ($visibility === 'private') {
-            $status = 'private';
+            if (!$wantsUnpublished) {
+                $status = 'private';
+            }
             $password = '';
         } elseif ($visibility === 'password') {
             if ($status === 'private') {
@@ -137,16 +150,44 @@ class AP_Admin_Post_Edit
                     $password = $existingForPw->post_password;
                 }
             }
+            if ($password === '' && !$wantsUnpublished) {
+                // Never publish a password protected post with no password.
+                $visibilityErrors[] = 'Enter a password for a password protected post, or choose another visibility.';
+            }
         } elseif ($visibility === 'public') {
-            if ($status === 'private') {
-                $status = 'publish';
+            // The Update button forces status publish, so also read the dropdown value.
+            if ($status === 'private' || ($dropdownStatus === 'private' && $status === 'publish')) {
+                // Private picked in the Status dropdown while Visibility stayed
+                // at its default Public: honor it, unless the post was already
+                // private and the user switched Visibility to Public.
+                $status = ($previousStatus === 'private' && $dropdownStatus === 'private')
+                    ? 'publish'
+                    : 'private';
             }
             $password = '';
-        } else {
-            // No visibility field: honor password only when non-empty.
-            if ($password === '' && $status !== 'private') {
-                // leave as-is
+        }
+
+        // Scheduled date: reject an invalid value instead of silently ignoring it.
+        $dateError = '';
+        if (!empty($input['post_date']) && is_string($input['post_date'])) {
+            $postedDate = trim($input['post_date']);
+            if ($postedDate !== '' && !self::isValidPostDate($postedDate)) {
+                $dateError = 'Enter the publish date as YYYY-MM-DD HH:MM:SS.';
             }
+        }
+
+        $validationErrors = $visibilityErrors;
+        if ($dateError !== '') {
+            $validationErrors[] = $dateError;
+        }
+        if ($validationErrors !== []) {
+            return [
+                'ok' => false,
+                'id' => $id,
+                'message_key' => 'error',
+                'errors' => $validationErrors,
+                'post' => $id > 0 ? AP_Post::get($id, $db) : null,
+            ];
         }
 
         $errors = [];
@@ -280,6 +321,30 @@ class AP_Admin_Post_Edit
             'errors' => $errors,
             'post' => AP_Post::get($id, $db),
         ];
+    }
+
+    /**
+     * Whether a posted publish date is YYYY-MM-DD, optionally followed by HH:MM or HH:MM:SS,
+     * and names a real calendar date and time.
+     */
+    private static function isValidPostDate(string $date): bool
+    {
+        if (preg_match('/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?$/', $date, $m) !== 1) {
+            return false;
+        }
+        if (!checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {
+            return false;
+        }
+        if (isset($m[4]) && $m[4] !== '') {
+            $hour = (int) $m[4];
+            $minute = (int) $m[5];
+            $second = isset($m[6]) && $m[6] !== '' ? (int) $m[6] : 0;
+            if ($hour > 23 || $minute > 59 || $second > 59) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
