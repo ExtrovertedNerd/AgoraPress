@@ -126,6 +126,106 @@ final class AdminExtBrowseRenderTest extends TestCase
         $this->assertStringNotContainsString('class="ap-ext-card"', $themes);
     }
 
+    public function testThemeCardsRenderFallbackAndExplicitPreviewThumbnails(): void
+    {
+        $adminId = $this->createUser('extadmin_thumb', 'administrator');
+        $rows = AP_Ext_Browse::rows([
+            [
+                'slug' => 'cedar',
+                'name' => 'Cedar "Dark" <Theme>',
+                'version' => '1.0.0',
+                'description' => 'Fallback preview',
+                'requires' => '',
+                'license' => 'GPL-2.0-or-later',
+                'type' => 'theme',
+            ],
+            [
+                'slug' => 'birch',
+                'name' => 'Birch',
+                'version' => '1.1.0',
+                'description' => 'Explicit screenshot_url',
+                'requires' => '',
+                'license' => 'GPL-2.0-or-later',
+                'type' => 'theme',
+                'screenshot_url' => 'https://raw.githubusercontent.com/ExtrovertedNerd/AgoraPress-Extensions/master/themes/birch/preview.webp',
+            ],
+            [
+                'slug' => 'maple',
+                'name' => 'Maple',
+                'version' => '1.2.0',
+                'description' => 'Explicit screenshot',
+                'requires' => '',
+                'license' => 'GPL-2.0-or-later',
+                'type' => 'theme',
+                'screenshot' => 'https://raw.githubusercontent.com/ExtrovertedNerd/AgoraPress-Extensions/master/themes/maple/screenshot.jpg',
+            ],
+        ], [], '0.4.0-beta');
+
+        $html = AP_Admin_Ext_Browse::render('theme', $rows, $adminId, $this->db);
+
+        $this->assertStringContainsString(
+            'src="https://raw.githubusercontent.com/ExtrovertedNerd/AgoraPress-Extensions/master/themes/cedar/screenshot.png"',
+            $html
+        );
+        $this->assertStringContainsString(
+            'alt="Cedar &quot;Dark&quot; &lt;Theme&gt; theme preview"',
+            $html
+        );
+        $this->assertStringContainsString(
+            'src="https://raw.githubusercontent.com/ExtrovertedNerd/AgoraPress-Extensions/master/themes/birch/preview.webp"',
+            $html
+        );
+        $this->assertStringContainsString(
+            'src="https://raw.githubusercontent.com/ExtrovertedNerd/AgoraPress-Extensions/master/themes/maple/screenshot.jpg"',
+            $html
+        );
+        $this->assertStringContainsString('class="ap-ext-card-preview"', $html);
+        $this->assertStringContainsString('class="ap-ext-card-thumb"', $html);
+        $this->assertStringContainsString('onerror=', $html);
+        $this->assertStringContainsString('class="ap-ext-card-placeholder"', $html);
+
+        // Plugin cards must not render theme preview thumbnails.
+        $pluginHtml = AP_Admin_Ext_Browse::render('plugin', $this->rows(), $adminId, $this->db);
+        $this->assertStringNotContainsString('ap-ext-card-preview', $pluginHtml);
+        $this->assertStringNotContainsString('<img ', $pluginHtml);
+    }
+
+    public function testThemePreviewRejectsUnsafeSchemesAndHosts(): void
+    {
+        $adminId = $this->createUser('extadmin_unsafe', 'administrator');
+        $unsafeUrls = [
+            'javascript:alert(1)',
+            'data:image/png;base64,iVBORw0KGgo=',
+            'http://raw.githubusercontent.com/ExtrovertedNerd/AgoraPress-Extensions/master/themes/bad/screenshot.png',
+            'https://evil.example/themes/bad/screenshot.png',
+            'https://raw.githubusercontent.com/ExtrovertedNerd/AgoraPress-Extensions/master/themes/../secret/screenshot.png',
+            'https://raw.githubusercontent.com/ExtrovertedNerd/AgoraPress-Extensions/master/themes/bad/not-an-image.svg',
+        ];
+
+        foreach ($unsafeUrls as $idx => $badUrl) {
+            $slug = 'bad-theme-' . $idx;
+            $rows = AP_Ext_Browse::rows([
+                [
+                    'slug' => $slug,
+                    'name' => 'Bad Theme ' . $idx,
+                    'version' => '1.0.0',
+                    'description' => '',
+                    'requires' => '',
+                    'license' => 'GPL-2.0-or-later',
+                    'type' => 'theme',
+                    'screenshot_url' => $badUrl,
+                ],
+            ], [], '0.4.0-beta');
+
+            $this->assertSame('', AP_Admin_Ext_Browse::themeScreenshotUrl($rows[0]), 'Rejected: ' . $badUrl);
+            $html = AP_Admin_Ext_Browse::render('theme', $rows, $adminId, $this->db);
+            $this->assertStringNotContainsString('<img ', $html, 'No img rendered for: ' . $badUrl);
+            $this->assertStringNotContainsString('javascript:', $html);
+            $this->assertStringNotContainsString('data:image', $html);
+            $this->assertStringContainsString('No preview available', $html);
+        }
+    }
+
     public function testOnlyInstallersGetMarkup(): void
     {
         $editorId = $this->createUser('exteditor', 'editor');

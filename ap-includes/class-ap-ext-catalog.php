@@ -193,6 +193,7 @@ final class AP_Ext_Catalog
             'slug', 'name', 'version', 'description', 'requires',
             'license', 'type', 'download_url', 'signature_url',
             'sha256', 'signature', 'signature_trusted_comment',
+            'screenshot', 'screenshot_url',
         ];
         $out = [];
         foreach ($strKeys as $k) {

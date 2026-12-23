@@ -221,6 +221,9 @@ final class AP_Admin_Ext_Browse
         $state = $row['state'] ?? 'available';
 
         $html = '<article class="ap-ext-card" id="ap-ext-' . $slug . '" data-slug="' . $slug . '">';
+        if ($type === 'theme') {
+            $html .= self::themePreview($row);
+        }
         $html .= '<h3>' . $name . '</h3>';
         $html .= '<p class="ap-ext-version">Version ' . $version . '</p>';
 
@@ -259,6 +262,79 @@ final class AP_Admin_Ext_Browse
         }
 
         $html .= '</article>';
+
+        return $html;
+    }
+
+    private const THEME_SCREENSHOT_BASE = 'https://raw.githubusercontent.com/ExtrovertedNerd/'
+        . 'AgoraPress-Extensions/master/themes/';
+
+    /**
+     * Resolve a safe HTTPS preview thumbnail URL for a theme catalog row, or ''.
+     *
+     * Uses an explicit screenshot_url or screenshot field when present; if an
+     * explicit value fails allowlist/scheme/extension validation, returns ''
+     * rather than falling back. When omitted, builds the safe catalog fallback
+     * URL for the theme slug.
+     *
+     * @param array<string, mixed> $row
+     */
+    public static function themeScreenshotUrl(array $row): string
+    {
+        $explicit = '';
+        if (isset($row['screenshot_url']) && is_string($row['screenshot_url']) && trim($row['screenshot_url']) !== '') {
+            $explicit = trim($row['screenshot_url']);
+        } elseif (isset($row['screenshot']) && is_string($row['screenshot']) && trim($row['screenshot']) !== '') {
+            $explicit = trim($row['screenshot']);
+        }
+
+        if ($explicit !== '') {
+            return self::isAllowedScreenshotUrl($explicit) ? $explicit : '';
+        }
+
+        $slug = is_string($row['slug'] ?? null) ? trim($row['slug']) : '';
+        if ($slug === '' || 1 !== preg_match('/\A[a-z0-9][a-z0-9-]{0,63}\z/', $slug)) {
+            return '';
+        }
+
+        $fallback = self::THEME_SCREENSHOT_BASE . $slug . '/screenshot.png';
+
+        return self::isAllowedScreenshotUrl($fallback) ? $fallback : '';
+    }
+
+    private static function isAllowedScreenshotUrl(string $url): bool
+    {
+        if (!AP_Ext_Http::urlAllowed($url)) {
+            return false;
+        }
+
+        $path = (string) (parse_url($url, PHP_URL_PATH) ?? '');
+
+        return 1 === preg_match('/\.(?:png|jpe?g|webp)\z/i', $path);
+    }
+
+    /**
+     * Render the 4:3 theme preview thumbnail or placeholder markup.
+     *
+     * @param array<string, mixed> $row
+     */
+    private static function themePreview(array $row): string
+    {
+        $url = self::themeScreenshotUrl($row);
+        $name = is_string($row['name'] ?? null) ? $row['name'] : '';
+        $alt = $name !== '' ? $name . ' theme preview' : 'Theme preview';
+
+        $html = '<div class="ap-ext-card-preview">';
+        if ($url !== '') {
+            $html .= '<img class="ap-ext-card-thumb" src="' . ap_esc_url($url) . '"'
+                . ' alt="' . ap_esc_attr($alt) . '"'
+                . ' loading="lazy" decoding="async"'
+                . ' onerror="this.hidden=true;if(this.nextElementSibling){this.nextElementSibling.hidden=false;}">';
+            $html .= '<div class="ap-ext-card-placeholder" hidden aria-hidden="true">No preview available</div>';
+        } else {
+            $html .= '<div class="ap-ext-card-placeholder" aria-hidden="true">No preview available</div>';
+        }
+        $html .= '</div>';
 
         return $html;
     }

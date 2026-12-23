@@ -3220,3 +3220,64 @@ body.ap-admin.rtl .skip-link {
         width: 30%;
     }
 }
+
+/* -------------------------------------------------------------------------
+   Extension Store browse cards and theme preview thumbnails
+   ------------------------------------------------------------------------- */
+
+.ap-ext-browse {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(17.5rem, 1fr));
+    gap: 1.15rem;
+    margin-top: 1rem;
+}
+
+.ap-ext-card {
+    display: flex;
+    flex-direction: column;
+    background: var(--ap-surface);
+    border: 1px solid var(--ap-border);
+    border-radius: var(--ap-radius-lg);
+    padding: 1rem;
+    box-shadow: var(--ap-shadow);
+}
+
+.ap-ext-card h3 {
+    margin: 0 0 0.35rem;
+    font-size: 1.05rem;
+}
+
+.ap-ext-card-preview {
+    position: relative;
+    aspect-ratio: 4 / 3;
+    width: 100%;
+    overflow: hidden;
+    border-radius: var(--ap-radius);
+    border: 1px solid var(--ap-border);
+    background: var(--ap-surface-2);
+    margin-bottom: 0.85rem;
+}
+
+.ap-ext-card-thumb {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.ap-ext-card-placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    padding: 0.75rem;
+    text-align: center;
+    font-size: 0.85rem;
+    color: var(--ap-muted);
+    background: var(--ap-surface-2);
+}
+
+.ap-ext-card-placeholder[hidden] {
+    display: none;
+}

@@ -67,6 +67,8 @@ final class AP_Ext_Browse
                 'state' => $state,
                 'installed_version' => $installedVersion,
                 'active' => $isActive,
+                'screenshot' => is_string($entry['screenshot'] ?? null) ? $entry['screenshot'] : '',
+                'screenshot_url' => is_string($entry['screenshot_url'] ?? null) ? $entry['screenshot_url'] : '',
             ];
         }
 
