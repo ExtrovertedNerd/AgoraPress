@@ -92,12 +92,6 @@ function ap_get_not_installed_html(): string
             background: #f4f5f7;
             color: #1a1a1a;
         }
-        @media (prefers-color-scheme: dark) {
-            body { background: #12141a; color: #e8eaed; }
-            main { background: #1c1f28; border-color: #2a2f3a; }
-            code { background: #2a2f3a; }
-            a.button { background: #62a0ea; color: #0b1a2b; }
-        }
         main {
             max-width: 36rem;
             margin: 1.5rem;
@@ -129,6 +123,12 @@ function ap_get_not_installed_html(): string
             text-decoration: none;
         }
         a.button:focus-visible { outline: 2px solid #1a5fb4; outline-offset: 2px; }
+        @media (prefers-color-scheme: dark) {
+            body { background: #12141a; color: #e8eaed; }
+            main { background: #1c1f28; border-color: #2a2f3a; }
+            code { background: #2a2f3a; }
+            a.button { background: #62a0ea; color: #0b1a2b; }
+        }
     </style>
 </head>
 <body>
@@ -183,11 +183,6 @@ function ap_get_php_unsupported_html(string $required, string $actual): string
             background: #f4f5f7;
             color: #1a1a1a;
         }
-        @media (prefers-color-scheme: dark) {
-            body { background: #12141a; color: #e8eaed; }
-            main { background: #1c1f28; border-color: #2a2f3a; }
-            code { background: #2a2f3a; }
-        }
         main {
             max-width: 36rem;
             margin: 1.5rem;
@@ -205,6 +200,11 @@ function ap_get_php_unsupported_html(string $required, string $actual): string
             padding: 0.1em 0.35em;
             border-radius: 4px;
             background: #eef0f3;
+        }
+        @media (prefers-color-scheme: dark) {
+            body { background: #12141a; color: #e8eaed; }
+            main { background: #1c1f28; border-color: #2a2f3a; }
+            code { background: #2a2f3a; }
         }
     </style>
 </head>

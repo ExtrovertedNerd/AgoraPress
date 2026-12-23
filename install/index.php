@@ -422,6 +422,8 @@ if ($step === 'database') {
     $selMysql = $driverRaw === 'mysql' ? ' selected' : '';
     $selSqlite = $driverRaw === 'sqlite' ? ' selected' : '';
     $selPgsql = $driverRaw === 'pgsql' ? ' selected' : '';
+    // Placeholder follows the selected driver: SQLite file path, else a sample name.
+    $namePlaceholder = $driverRaw === 'sqlite' ? $sqliteDefault : 'agorapress';
 
     $body = <<<HTML
         <h2>Database connection</h2>
@@ -443,7 +445,7 @@ if ($step === 'database') {
             </div>
             <div class="field-group">
                 <label for="db_name">Database name <span class="hint">(SQLite: full file path)</span></label>
-                <input type="text" name="db_name" id="db_name" value="{$name}" placeholder="{$sqliteDefault}" autocomplete="off">
+                <input type="text" name="db_name" id="db_name" value="{$name}" placeholder="{$namePlaceholder}" autocomplete="off">
             </div>
             <div class="row two">
                 <div class="field-group">
