@@ -28,6 +28,7 @@ if (class_exists('AP_Security_Guard', false)) {
 
 require_once AP_ABSPATH . 'ap-admin/includes/class-ap-admin.php';
 require_once AP_ABSPATH . 'ap-admin/includes/class-ap-admin-dashboard.php';
+require_once AP_ABSPATH . 'ap-admin/includes/class-ap-admin-updates.php';
 require_once AP_ABSPATH . 'ap-admin/includes/class-ap-admin-analytics.php';
 require_once AP_ABSPATH . 'ap-admin/includes/class-ap-posts-list-table.php';
 require_once AP_ABSPATH . 'ap-admin/includes/class-ap-admin-post-edit.php';

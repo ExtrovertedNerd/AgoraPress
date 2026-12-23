@@ -165,6 +165,68 @@ final class AP_Ext_Catalog_Store
     }
 
     /**
+     * Read and verify the cached catalog without making any outbound HTTP call.
+     *
+     * @return array{ok: bool, error: string, stale: bool, too_old: bool, from_cache: bool, fetched_at: int, generated_at: string, plugins: list, themes: list, skipped: int}
+     */
+    public static function loadCached(
+        ?AP_DB $db = null,
+        ?int $now = null,
+        ?string $pubKeyB64 = null
+    ): array {
+        $now ??= time();
+        $defaultResult = [
+            'ok' => false,
+            'error' => 'no_cache',
+            'stale' => false,
+            'too_old' => false,
+            'from_cache' => false,
+            'fetched_at' => 0,
+            'generated_at' => '',
+            'plugins' => [],
+            'themes' => [],
+            'skipped' => 0,
+        ];
+
+        if (!class_exists('AP_Options', false)) {
+            return $defaultResult;
+        }
+
+        $cached = AP_Options::get(self::OPTION, false, $db);
+        if (
+            !is_array($cached)
+            || !isset($cached['fetched_at'], $cached['body'], $cached['minisig'])
+            || !is_int($cached['fetched_at'])
+            || !is_string($cached['body'])
+            || !is_string($cached['minisig'])
+        ) {
+            return $defaultResult;
+        }
+
+        $parsed = AP_Ext_Catalog::parse($cached['body'], $cached['minisig'], $pubKeyB64);
+        if (!$parsed['ok']) {
+            return array_merge($defaultResult, ['error' => $parsed['error']]);
+        }
+
+        $age = $now - $cached['fetched_at'];
+        $stale = $age >= self::TTL_SECONDS || $age < 0;
+        $tooOld = $age > self::MAX_STALE_SECONDS;
+
+        return array_merge($defaultResult, [
+            'ok' => true,
+            'error' => '',
+            'stale' => $stale,
+            'too_old' => $tooOld,
+            'from_cache' => true,
+            'fetched_at' => $cached['fetched_at'],
+            'generated_at' => $parsed['generated_at'],
+            'plugins' => $parsed['plugins'],
+            'themes' => $parsed['themes'],
+            'skipped' => $parsed['skipped'],
+        ]);
+    }
+
+    /**
      * Bypass the 12-hour TTL. A failed attempt still inside the backoff window
      * makes no HTTP call and leaves the cache and last-attempt option unchanged.
      *

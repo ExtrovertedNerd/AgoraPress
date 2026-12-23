@@ -182,6 +182,42 @@ class AP_Version_Check
     }
 
     /**
+     * Read cached remote version info without making any outbound network request.
+     *
+     * @return array{
+     *   ok: bool,
+     *   version: string,
+     *   download_url: string,
+     *   changelog_url: string,
+     *   sha256: string,
+     *   checked_at: int,
+     *   from_cache: bool
+     * }
+     */
+    public static function getCachedRemoteInfo(?AP_DB $db = null): array
+    {
+        $empty = self::emptyResult(false);
+        if (!self::isEnabled($db) || !class_exists('AP_Transient', false)) {
+            return $empty;
+        }
+
+        $cached = AP_Transient::get(self::TRANSIENT_KEY, false, $db);
+        if (!is_array($cached) || !isset($cached['checked_at'])) {
+            return $empty;
+        }
+
+        return [
+            'ok' => (bool) ($cached['ok'] ?? false),
+            'version' => (string) ($cached['version'] ?? ''),
+            'download_url' => (string) ($cached['download_url'] ?? ''),
+            'changelog_url' => (string) ($cached['changelog_url'] ?? ''),
+            'sha256' => (string) ($cached['sha256'] ?? ''),
+            'checked_at' => (int) ($cached['checked_at'] ?? 0),
+            'from_cache' => true,
+        ];
+    }
+
+    /**
      * Whether a newer core version is available (uses cache).
      */
     public static function hasUpdate(?AP_DB $db = null): bool

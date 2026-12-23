@@ -168,6 +168,9 @@ if ($isRtl) {
                     <li class="<?php echo ap_esc_attr($liClass); ?>">
                         <a href="<?php echo ap_esc_url($item['url']); ?>"<?php echo $aria; ?>>
                             <?php echo ap_esc_html($item['label']); ?>
+                            <?php if (!empty($item['badge'])) : ?>
+                                <span class="ap-menu-badge" aria-label="<?php echo ap_esc_attr((string) $item['badge'] . ' available updates'); ?>"><?php echo ap_esc_html((string) $item['badge']); ?></span>
+                            <?php endif; ?>
                         </a>
                     </li>
                 <?php endforeach; ?>

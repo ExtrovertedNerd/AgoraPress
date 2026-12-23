@@ -247,6 +247,7 @@ class AP_Admin
             'widgets.php' => 'edit_theme_options',
             'plugins.php' => 'activate_plugins',
             'plugin-install.php' => 'install_plugins',
+            'updates.php' => 'update_core',
             'update-core.php' => 'update_core',
             'import.php' => 'import',
             'export.php' => 'export',
@@ -1374,10 +1375,16 @@ class AP_Admin
      *
      * Optional keys: cap, module, section (for visual grouping in the shell).
      *
-     * @return list<array{id: string, label: string, url: string, active: bool, cap: string, module?: string, section?: string}>
+     * @return list<array{id: string, label: string, url: string, active: bool, cap: string, module?: string, section?: string, badge?: int}>
      */
     public static function menuItems(string $current = '', ?AP_DB $db = null): array
     {
+        $loggedIn = class_exists('AP_Roles', false) && self::isLoggedIn($db);
+        $currentUserId = $loggedIn && function_exists('ap_get_current_user_id') ? (int) ap_get_current_user_id() : 0;
+        $updateCount = class_exists('AP_Admin_Updates', false)
+            ? AP_Admin_Updates::availableCount($db, $currentUserId)
+            : 0;
+
         $items = [
             [
                 'id' => 'dashboard',
@@ -1388,6 +1395,16 @@ class AP_Admin
                 'module' => '',
                 'section' => '',
             ],
+            ...($updateCount > 0 ? [[
+                'id' => 'updates',
+                'label' => 'Updates',
+                'url' => self::url('updates.php'),
+                'active' => $current === 'updates',
+                'cap' => 'update_core',
+                'module' => '',
+                'section' => '',
+                'badge' => $updateCount,
+            ]] : []),
             [
                 'id' => 'update-core',
                 'label' => 'Update Core',
@@ -1766,7 +1783,11 @@ class AP_Admin
 
         $visible = [];
         foreach ($items as $item) {
-            if (!self::currentUserCan((string) $item['cap'], $db)) {
+            if (($item['id'] ?? '') === 'updates' && class_exists('AP_Admin_Updates', false)) {
+                if (!AP_Admin_Updates::canAccess($currentUserId, $db)) {
+                    continue;
+                }
+            } elseif (!self::currentUserCan((string) $item['cap'], $db)) {
                 continue;
             }
             $module = (string) ($item['module'] ?? '');

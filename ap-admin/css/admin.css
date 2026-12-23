@@ -3281,3 +3281,103 @@ body.ap-admin.rtl .skip-link {
 .ap-ext-card-placeholder[hidden] {
     display: none;
 }
+
+/* -------------------------------------------------------------------------
+   Sidebar menu badge and Unified Updates screen
+   ------------------------------------------------------------------------- */
+
+.ap-admin-menu a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.ap-menu-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.35rem;
+    height: 1.35rem;
+    padding: 0 0.4rem;
+    border-radius: 999px;
+    background: var(--ap-primary);
+    color: var(--ap-primary-text);
+    font-size: 0.72rem;
+    font-weight: 700;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    flex-shrink: 0;
+}
+
+.ap-updates-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1rem;
+    margin-bottom: 1.25rem;
+    padding: 0.9rem 1.1rem;
+    background: var(--ap-surface);
+    border: 1px solid var(--ap-border);
+    border-radius: var(--ap-radius-lg);
+    box-shadow: var(--ap-shadow);
+}
+
+.ap-updates-summary {
+    margin: 0;
+    font-weight: 600;
+    color: var(--ap-text);
+}
+
+.ap-updates-checked {
+    margin: 0.2rem 0 0;
+    font-size: 0.85rem;
+    color: var(--ap-muted);
+}
+
+.ap-updates-toolbar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.ap-updates-inline-form {
+    display: inline-flex;
+    margin: 0;
+}
+
+.ap-updates-empty h2 {
+    margin-top: 0;
+}
+
+.ap-updates-section {
+    margin-bottom: 1.25rem;
+}
+
+.ap-updates-section h2 {
+    margin-top: 0;
+}
+
+.ap-updates-core-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1rem;
+}
+
+.ap-updates-version-line {
+    margin: 0;
+}
+
+.ap-updates-links {
+    margin: 0.3rem 0 0;
+    font-size: 0.9rem;
+}
+
+.ap-updates-table .ap-updates-action-col {
+    text-align: right;
+    white-space: nowrap;
+}
