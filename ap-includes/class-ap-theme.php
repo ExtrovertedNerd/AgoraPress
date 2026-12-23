@@ -342,6 +342,7 @@ class AP_Theme
         }
 
         $out = [];
+        $realPaths = [];
         $entries = @scandir($root);
         if (!is_array($entries)) {
             return [];
@@ -371,6 +372,39 @@ class AP_Theme
                 $headers['Screenshot'] = $shot;
             }
             $out[$entry] = $headers;
+            $real = realpath($root . '/' . $entry);
+            if (is_string($real)) {
+                $realPaths[$entry] = $real;
+            }
+        }
+
+        // Drop alias symlinks (for example agency_pillar -> agency-pillar) that
+        // point at another theme folder in the same root, so a theme is listed once.
+        foreach ($realPaths as $entry => $real) {
+            if (!is_link($root . '/' . $entry)) {
+                continue;
+            }
+            foreach ($realPaths as $other => $otherReal) {
+                if ($other !== $entry && $otherReal === $real && !is_link($root . '/' . $other)) {
+                    unset($out[$entry]);
+                    break;
+                }
+            }
+        }
+        // Two symlinks to the same target and no real folder: keep the first by name.
+        $seenReal = [];
+        $remaining = array_keys($out);
+        sort($remaining);
+        foreach ($remaining as $entry) {
+            $real = $realPaths[$entry] ?? null;
+            if ($real === null) {
+                continue;
+            }
+            if (isset($seenReal[$real])) {
+                unset($out[$entry]);
+                continue;
+            }
+            $seenReal[$real] = true;
         }
 
         ksort($out);

@@ -409,7 +409,7 @@ if (is_array($captchaChallenge)) {
                     <a href="<?php echo ap_esc_url($registerUrl); ?>">Register</a>
                 <?php endif; ?>
                 <span class="ap-login-sep">|</span>
-                <a href="<?php echo ap_esc_url($resendUrl); ?>">Resend verification email</a>
+                <a class="ap-login-nowrap" href="<?php echo ap_esc_url($resendUrl); ?>">Resend verification email</a>
             </p>
 
         <?php elseif ($action === 'register') : ?>
@@ -515,7 +515,7 @@ if (is_array($captchaChallenge)) {
                 <p class="ap-login-links">
                     <a href="<?php echo ap_esc_url($loginUrl); ?>">← Back to log in</a>
                     <span class="ap-login-sep">|</span>
-                    <a href="<?php echo ap_esc_url($resendUrl); ?>">Resend verification email</a>
+                    <a class="ap-login-nowrap" href="<?php echo ap_esc_url($resendUrl); ?>">Resend verification email</a>
                 </p>
             <?php endif; ?>
 

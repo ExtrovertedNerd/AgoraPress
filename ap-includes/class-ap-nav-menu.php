@@ -685,7 +685,7 @@ class AP_Nav_Menu
             return 'Privacy Policy';
         }
         if ($type === 'login') {
-            return self::isUserLoggedIn($db) ? 'Account' : 'Login';
+            return self::isUserLoggedIn($db) ? 'Account' : 'Log in';
         }
         if ($type === 'register') {
             return 'Register';

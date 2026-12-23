@@ -317,7 +317,7 @@ class AP_Comment
         $userId = max(0, (int) ($data['user_id'] ?? 0));
         $author = trim((string) ($data['comment_author'] ?? ''));
         $email = trim((string) ($data['comment_author_email'] ?? ''));
-        $url = trim((string) ($data['comment_author_url'] ?? ''));
+        $url = self::sanitizeAuthorUrl((string) ($data['comment_author_url'] ?? ''));
         $ip = trim((string) ($data['comment_author_IP'] ?? $data['comment_author_ip'] ?? ''));
         $agent = trim((string) ($data['comment_agent'] ?? ''));
         $type = self::sanitizeKey((string) ($data['comment_type'] ?? self::TYPE_COMMENT));
@@ -434,6 +434,33 @@ class AP_Comment
     }
 
     /**
+     * Comment author URL for storage: only http, https, and scheme-relative or
+     * bare host values survive. javascript:, data: and other schemes become ''.
+     */
+    public static function sanitizeAuthorUrl(string $url): string
+    {
+        $url = trim($url);
+        if ($url === '') {
+            return '';
+        }
+        if (class_exists('AP_Formatting', false)) {
+            return AP_Formatting::escUrlRaw($url, ['http', 'https']);
+        }
+        if (function_exists('ap_esc_url_raw')) {
+            return ap_esc_url_raw($url, ['http', 'https']);
+        }
+        $probe = preg_replace('/[\x00-\x20]+/', '', $url) ?? '';
+        if (
+            preg_match('/^([a-z][a-z0-9+.\-]*):/i', $probe, $m) === 1
+            && !in_array(strtolower($m[1]), ['http', 'https'], true)
+        ) {
+            return '';
+        }
+
+        return $url;
+    }
+
+    /**
      * Update a comment. Returns true on success.
      *
      * @param array<string, mixed> $data
@@ -467,7 +494,9 @@ class AP_Comment
         ];
         foreach ($stringCols as $col) {
             if (array_key_exists($col, $data)) {
-                $update[$col] = (string) $data[$col];
+                $update[$col] = $col === 'comment_author_url'
+                    ? self::sanitizeAuthorUrl((string) $data[$col])
+                    : (string) $data[$col];
             }
         }
         // Accept lowercase IP alias.

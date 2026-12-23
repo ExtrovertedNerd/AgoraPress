@@ -1742,6 +1742,9 @@ body.ap-admin-login .ap-login-color-toggle:focus-visible {
     margin: 0 0.35rem;
     color: var(--ap-muted);
 }
+.ap-login-box .ap-login-nowrap {
+    white-space: nowrap;
+}
 
 .ap-login-box .ap-login-hint {
     margin: 0 0 1rem;

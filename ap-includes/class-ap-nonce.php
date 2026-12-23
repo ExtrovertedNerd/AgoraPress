@@ -84,7 +84,8 @@ class AP_Nonce
         $nonce = self::create($action, $userId);
         $nameAttr = htmlspecialchars($name, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         $valueAttr = htmlspecialchars($nonce, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-        $html = '<input type="hidden" id="' . $nameAttr . '" name="' . $nameAttr
+        // No id attribute: pages with several forms would repeat it (invalid HTML).
+        $html = '<input type="hidden" name="' . $nameAttr
             . '" value="' . $valueAttr . '" />' . "\n";
 
         if ($referer) {

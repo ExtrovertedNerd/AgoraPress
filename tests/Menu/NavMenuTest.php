@@ -446,7 +446,7 @@ final class NavMenuTest extends TestCase
         $this->assertNotSame('', $printedFooter);
         $this->assertSame($returnedFooter, $printedFooter);
         $this->assertSame(1, substr_count($printedFooter, 'menu-item-type-login'));
-        $this->assertSame(1, substr_count($printedFooter, '>Login</a>'));
+        $this->assertSame(1, substr_count($printedFooter, '>Log in</a>'));
     }
 
     public function testInvalidItemsAreDropped(): void
@@ -650,7 +650,7 @@ final class NavMenuTest extends TestCase
         ], $this->db);
         $this->assertStringContainsString('Privacy Policy', $html);
         $this->assertStringContainsString('menu-item-type-privacy_policy', $html);
-        $this->assertStringContainsString('Login', $html);
+        $this->assertStringContainsString('Log in', $html);
         $this->assertStringContainsString('menu-item-type-login', $html);
         $this->assertStringContainsString('Register', $html);
         $this->assertStringContainsString('menu-item-type-register', $html);
@@ -681,7 +681,7 @@ final class NavMenuTest extends TestCase
         ], $this->db);
         $html = AP_Nav_Menu::render(['menu' => 'pol', 'echo' => false], $this->db);
         $this->assertStringNotContainsString('Privacy Policy', $html);
-        $this->assertStringContainsString('Login', $html);
+        $this->assertStringContainsString('Log in', $html);
     }
 
     public function testFallbackFooterIncludesUsefulLinks(): void
@@ -704,7 +704,7 @@ final class NavMenuTest extends TestCase
 
         $this->assertStringContainsString('ap-nav--footer', $html);
         $this->assertStringContainsString('Privacy Policy', $html);
-        $this->assertStringContainsString('Login', $html);
+        $this->assertStringContainsString('Log in', $html);
         // Registration closed → register link omitted.
         $this->assertStringNotContainsString('Register', $html);
 
@@ -717,21 +717,21 @@ final class NavMenuTest extends TestCase
             'fallback_cb' => [AP_Nav_Menu::class, 'fallbackFooter'],
         ], $this->db);
         $this->assertStringContainsString('Privacy Policy', $viaRender);
-        $this->assertStringContainsString('Login', $viaRender);
+        $this->assertStringContainsString('Log in', $viaRender);
 
         // Procedural helper.
         $viaFn = ap_nav_menu_fallback_footer([
             'echo' => false,
             'include_privacy' => false,
         ], $this->db);
-        $this->assertStringContainsString('Login', $viaFn);
+        $this->assertStringContainsString('Log in', $viaFn);
         $this->assertStringNotContainsString('Privacy Policy', $viaFn);
     }
 
     public function testLoginItemTitleIsLoginWhenLoggedOut(): void
     {
         $item = ['type' => 'login', 'title' => '', 'url' => '', 'object_id' => 0];
-        $this->assertSame('Login', AP_Nav_Menu::itemTitle($item, $this->db));
+        $this->assertSame('Log in', AP_Nav_Menu::itemTitle($item, $this->db));
         $url = AP_Nav_Menu::itemUrl($item, $this->db);
         $this->assertNotSame('', $url);
         $this->assertStringContainsString('login.php', $url);

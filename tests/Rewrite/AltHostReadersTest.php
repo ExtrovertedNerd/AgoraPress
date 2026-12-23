@@ -204,7 +204,7 @@ final class AltHostReadersTest extends TestCase
         $this->assertStringContainsString('menu-item-type-register', $html);
         $this->assertStringContainsString('href="' . $login . '"', $html);
         $this->assertStringContainsString('href="' . $register . '"', $html);
-        $this->assertStringContainsString('>Login<', $html);
+        $this->assertStringContainsString('>Log in<', $html);
         $this->assertStringContainsString('>Register<', $html);
         $this->assertStringNotContainsString('example.test', $html);
         $this->assertStringNotContainsString('https://', $html);

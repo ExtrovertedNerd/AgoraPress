@@ -11,14 +11,40 @@ declare(strict_types=1);
 AP_Theme::getHeader();
 
 $heading = 'Archive';
+$agoraArchiveTermName = static function (string $slug, int $id, string $taxonomy): string {
+    if (!class_exists('AP_Taxonomy', false)) {
+        return $slug;
+    }
+    $term = null;
+    if ($slug !== '') {
+        $term = AP_Taxonomy::getTermBySlug(rawurldecode($slug), $taxonomy);
+    } elseif ($id > 0) {
+        $term = AP_Taxonomy::getTerm($id, $taxonomy);
+    }
+    if (is_object($term) && isset($term->name) && (string) $term->name !== '') {
+        return (string) $term->name;
+    }
+
+    return $slug;
+};
 if (isset($GLOBALS['ap_query']) && $GLOBALS['ap_query'] instanceof AP_Query) {
     $q = $GLOBALS['ap_query'];
     if ($q->is_category) {
-        $heading = 'Category: ' . (string) $q->get('category_name', 'Category');
+        $name = $agoraArchiveTermName((string) $q->get('category_name', ''), (int) $q->get('cat', 0), 'category');
+        $heading = $name !== '' ? 'Category: ' . $name : 'Category';
     } elseif ($q->is_tag) {
-        $heading = 'Tag: ' . (string) $q->get('tag', 'Tag');
+        $name = $agoraArchiveTermName((string) $q->get('tag', ''), (int) $q->get('tag_id', 0), 'post_tag');
+        $heading = $name !== '' ? 'Tag: ' . $name : 'Tag';
     } elseif ($q->is_author) {
-        $heading = 'Author: ' . (string) $q->get('author_name', 'Author');
+        $name = (string) $q->get('author_name', '');
+        $authorId = (int) $q->get('author', 0);
+        if ($authorId > 0 && class_exists('AP_User', false)) {
+            $authorUser = AP_User::getBy('id', $authorId);
+            if ($authorUser !== null) {
+                $name = (string) ($authorUser->display_name !== '' ? $authorUser->display_name : $authorUser->user_login);
+            }
+        }
+        $heading = $name !== '' ? 'Author: ' . $name : 'Author';
     } elseif ($q->is_search) {
         $heading = 'Search results';
     } elseif ($q->is_date) {

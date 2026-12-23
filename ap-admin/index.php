@@ -361,8 +361,8 @@ require __DIR__ . '/admin-header.php';
 
     <?php if ($showQuickDraft) : ?>
         <!-- Quick Draft -->
-        <section class="ap-metabox ap-dashboard-widget ap-dashboard-quick-draft" aria-labelledby="ap-quick-draft-title">
-            <h2 id="ap-quick-draft-title" class="ap-metabox-title">Quick Draft</h2>
+        <section class="ap-metabox ap-dashboard-widget ap-dashboard-quick-draft" aria-labelledby="ap-quick-draft-heading">
+            <h2 id="ap-quick-draft-heading" class="ap-metabox-title">Quick Draft</h2>
             <div class="ap-metabox-body">
                 <form method="post" action="<?php echo ap_esc_url(AP_Admin::url('index.php')); ?>" class="ap-quick-draft-form">
                     <input type="hidden" name="ap_dashboard_action" value="quick-draft">
