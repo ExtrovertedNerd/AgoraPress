@@ -93,6 +93,11 @@ class AP_Admin_Post_Edit
         // Status as chosen in the dropdown, before the Publish/Update button override.
         $dropdownStatus = $status;
         $password = (string) ($input['post_password'] ?? '');
+        // A whitespace-only password is no password: treat it as empty so it is
+        // rejected (or the stored password kept) like an empty field.
+        if ($password !== '' && trim($password) === '') {
+            $password = '';
+        }
         $commentStatus = !empty($input['comment_status']) ? 'open' : 'closed';
         $parent = (int) ($input['post_parent'] ?? 0);
         $menuOrder = (int) ($input['menu_order'] ?? 0);
@@ -134,6 +139,18 @@ class AP_Admin_Post_Edit
         }
         // An explicit Draft or Pending choice (Status dropdown or Save Draft) wins
         // over a Private visibility, so a private post can go back to draft.
+        // The Update button sends save_action=publish. On a post that is already
+        // live (published, private, or scheduled), an explicit Draft or Pending
+        // choice in the Status dropdown must win, so a private or published post
+        // can be moved back to draft or pending review. New posts, drafts, and
+        // pending posts keep the Publish button behavior (dropdown default Draft).
+        if (
+            $submit === 'publish'
+            && in_array($dropdownStatus, ['draft', 'pending'], true)
+            && in_array($previousStatus, ['publish', 'private', 'future'], true)
+        ) {
+            $status = $dropdownStatus;
+        }
         $wantsUnpublished = in_array($status, ['draft', 'pending'], true);
         if ($visibility === 'private') {
             if (!$wantsUnpublished) {

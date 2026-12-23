@@ -222,4 +222,157 @@ final class PostEditVisibilityTest extends TestCase
         $this->assertTrue($result['ok'], implode('; ', $result['errors']));
         $this->assertSame('2026-03-04 05:06:07', AP_Post::get($id, $this->db)?->post_date);
     }
+
+    public function testPrivatePostDropdownDraftWithUpdateButtonBecomesDraft(): void
+    {
+        $id = $this->makePost('private');
+        $result = $this->saveExisting($id, [
+            'post_status' => 'draft',
+            'visibility' => 'private',
+            'save_action' => 'publish',
+        ]);
+        $this->assertTrue($result['ok'], implode('; ', $result['errors']));
+        $this->assertSame('draft', AP_Post::get($id, $this->db)?->post_status);
+    }
+
+    public function testPrivatePostDropdownPendingWithUpdateButtonBecomesPending(): void
+    {
+        $id = $this->makePost('private');
+        $result = $this->saveExisting($id, [
+            'post_status' => 'pending',
+            'visibility' => 'private',
+            'save_action' => 'publish',
+        ]);
+        $this->assertTrue($result['ok'], implode('; ', $result['errors']));
+        $this->assertSame('pending', AP_Post::get($id, $this->db)?->post_status);
+    }
+
+    public function testPrivatePostDropdownDraftWithPublicVisibilityBecomesDraft(): void
+    {
+        $id = $this->makePost('private');
+        $result = $this->saveExisting($id, [
+            'post_status' => 'draft',
+            'visibility' => 'public',
+            'save_action' => 'publish',
+        ]);
+        $this->assertTrue($result['ok'], implode('; ', $result['errors']));
+        $this->assertSame('draft', AP_Post::get($id, $this->db)?->post_status);
+    }
+
+    public function testPublishedPostDropdownDraftWithUpdateButtonBecomesDraft(): void
+    {
+        $id = $this->makePost('publish');
+        $result = $this->saveExisting($id, [
+            'post_status' => 'draft',
+            'visibility' => 'public',
+            'save_action' => 'publish',
+        ]);
+        $this->assertTrue($result['ok'], implode('; ', $result['errors']));
+        $this->assertSame('draft', AP_Post::get($id, $this->db)?->post_status);
+    }
+
+    public function testPublishedPostDropdownPendingWithUpdateButtonBecomesPending(): void
+    {
+        $id = $this->makePost('publish');
+        $result = $this->saveExisting($id, [
+            'post_status' => 'pending',
+            'visibility' => 'public',
+            'save_action' => 'publish',
+        ]);
+        $this->assertTrue($result['ok'], implode('; ', $result['errors']));
+        $this->assertSame('pending', AP_Post::get($id, $this->db)?->post_status);
+    }
+
+    public function testPublishedPostUpdateWithoutDropdownChangeStaysPublished(): void
+    {
+        $id = $this->makePost('publish');
+        $result = $this->saveExisting($id, [
+            'post_status' => 'publish',
+            'visibility' => 'public',
+            'save_action' => 'publish',
+        ]);
+        $this->assertTrue($result['ok'], implode('; ', $result['errors']));
+        $this->assertSame('publish', AP_Post::get($id, $this->db)?->post_status);
+    }
+
+    public function testPrivatePostUpdateWithoutDropdownChangeStaysPrivate(): void
+    {
+        $id = $this->makePost('private');
+        $result = $this->saveExisting($id, [
+            'post_status' => 'private',
+            'visibility' => 'private',
+            'save_action' => 'publish',
+        ]);
+        $this->assertTrue($result['ok'], implode('; ', $result['errors']));
+        $this->assertSame('private', AP_Post::get($id, $this->db)?->post_status);
+    }
+
+    public function testExistingDraftPublishButtonStillPublishes(): void
+    {
+        $id = $this->makePost('draft');
+        $result = $this->saveExisting($id, [
+            'post_status' => 'draft',
+            'visibility' => 'public',
+            'save_action' => 'publish',
+        ]);
+        $this->assertTrue($result['ok'], implode('; ', $result['errors']));
+        $this->assertSame('publish', AP_Post::get($id, $this->db)?->post_status);
+    }
+
+    public function testExistingPendingPublishButtonStillPublishes(): void
+    {
+        $id = $this->makePost('pending');
+        $result = $this->saveExisting($id, [
+            'post_status' => 'pending',
+            'visibility' => 'public',
+            'save_action' => 'publish',
+        ]);
+        $this->assertTrue($result['ok'], implode('; ', $result['errors']));
+        $this->assertSame('publish', AP_Post::get($id, $this->db)?->post_status);
+    }
+
+    public function testPasswordProtectedWithWhitespaceOnlyPasswordIsRejected(): void
+    {
+        $id = $this->makePost('publish');
+        $result = $this->saveExisting($id, [
+            'post_status' => 'publish',
+            'visibility' => 'password',
+            'post_password' => '   ',
+            'save_action' => 'publish',
+        ]);
+        $this->assertFalse($result['ok']);
+        $this->assertNotSame([], $result['errors']);
+        $post = AP_Post::get($id, $this->db);
+        $this->assertSame('publish', $post?->post_status);
+        $this->assertSame('', $post?->post_password);
+    }
+
+    public function testNewPasswordProtectedPostWithWhitespaceOnlyPasswordIsNotCreated(): void
+    {
+        $result = AP_Admin_Post_Edit::save([
+            'post_title' => 'Spaces only',
+            'post_content' => 'Body',
+            'post_type' => 'post',
+            'post_status' => 'draft',
+            'visibility' => 'password',
+            'post_password' => " \t ",
+            'save_action' => 'publish',
+            '_ap_nonce' => ap_create_nonce('new-post', $this->actorId),
+        ], $this->actorId, $this->db);
+        $this->assertFalse($result['ok']);
+        $this->assertSame(0, $result['id']);
+    }
+
+    public function testPasswordProtectedKeepsExistingPasswordWhenFieldIsWhitespaceOnly(): void
+    {
+        $id = $this->makePost('publish', 'keepme');
+        $result = $this->saveExisting($id, [
+            'post_status' => 'publish',
+            'visibility' => 'password',
+            'post_password' => '   ',
+            'save_action' => 'publish',
+        ]);
+        $this->assertTrue($result['ok'], implode('; ', $result['errors']));
+        $this->assertSame('keepme', AP_Post::get($id, $this->db)?->post_password);
+    }
 }
