@@ -3,8 +3,8 @@
 Notable changes to AgoraPress. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-Core version: `AP_VERSION` in `ap-includes/version.php` (currently **0.4.4-beta**).
-The previous package line is (currently **0.4.3-beta**).
+Core version: `AP_VERSION` in `ap-includes/version.php` (currently **0.4.5-beta**).
+The previous package line is (currently **0.4.4-beta**).
 
 Older releases (**0.3.14-beta** through **0.3.9-beta**, and **0.3.8-beta** through **0.2.0-beta**) are in [CHANGELOG-archive.md](CHANGELOG-archive.md).
 
@@ -13,6 +13,26 @@ Older releases (**0.3.14-beta** through **0.3.9-beta**, and **0.3.8-beta** throu
 ### Added
 
 ### Changed
+
+## [0.4.5-beta] - 2026-12-23
+
+Unified Updates admin screen, Store theme previews, and 16 core fixes. Schema **14** (unchanged); no telemetry by default.
+
+### Package
+
+- Package `0.4.5-beta` (zip + SHA-256 + `version.json` under `dist/` via `bin/package-release.php`).
+- Exclude `.aider.*` scratch files from release zips.
+
+### Added
+
+- Unified **Updates** admin screen (`ap-admin/updates.php`) showing available core, theme, and plugin updates together with one-click **Update All**. The sidebar Updates entry stays hidden until at least one update is available.
+- Admin **Add Themes** browser now renders safe HTTPS 4:3 theme preview thumbnails from the signed catalog with placeholder fallback and dark-mode styling.
+
+### Fixed
+
+- Post editor: honor Private, Draft, and Pending in the Status dropdown when clicking Update on live posts; reject empty and whitespace-only post passwords and invalid publish dates.
+- Rewrite and sanitizer: resolve top-level pages properly under `/%postname%/` permalinks and preserve allowed hyphenated custom elements.
+- Themes and admin polish: deduplicate symlinked theme aliases in the admin list, drop unsafe comment author URL schemes, fix duplicate Quick Draft and nonce IDs, improve login and archive headings, style admin 404, and apply dark-mode rules on installer pages.
 
 ## [0.4.4-beta] - 2026-12-19
 

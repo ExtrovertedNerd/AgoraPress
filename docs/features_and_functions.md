@@ -528,6 +528,7 @@
 | `options-hall-of-fame.php` | Voluntary handshake (join / leave / dismiss) | `manage_options` | [admin.md](admin.md#hall-of-fame-handshake) |
 | `analytics.php` | Tools → Analytics | `manage_options` | [admin.md](admin.md#tools) |
 | `site-health.php` | Tools → Site Health (outbound-mail last error; does **not** send) | `view_site_health` (`manage_options` fallback) | [admin.md](admin.md#tools) · [troubleshooting.md](troubleshooting.md#mail-not-arriving) |
+| `updates.php` | Unified Updates (core, themes, plugins, Update All; hidden when 0 updates) | `update_core` / `install_themes` / `install_plugins` | [admin.md](admin.md#tools) · [updates.md](updates.md) |
 | `update-core.php` | Tools → Update Core | `update_core` | [admin.md](admin.md#tools) · [updates.md](updates.md) |
 | `import.php` | Tools → Import (WXR + phpBB) | `import` | [admin.md](admin.md#tools) |
 | `export.php` | Tools → Export (full-site JSON; secrets redacted) | `export` + `manage_options` | [admin.md](admin.md#tools) |

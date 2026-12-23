@@ -493,15 +493,27 @@ def test_044_beta_documents_catalog_fetch_fix(changelog_text: str) -> None:
         assert phrase in lower, f"[0.4.4-beta] should mention {phrase}"
 
 
-def test_current_ap_version_is_044_beta() -> None:
+def test_045_beta_documents_unified_updates_and_fixes(changelog_text: str) -> None:
+    heading = re.search(
+        r"(?im)^##\s+\[0\.4\.5-beta\]\s+-\s+2026-12-23\s*$",
+        changelog_text,
+    )
+    assert heading, "Missing dated ## [0.4.5-beta] - 2026-12-23 heading"
+    body = _section_body(changelog_text, "0.4.5-beta")
+    lower = body.lower()
+    for phrase in ("package-release.php", "no telemetry", "update all", "preview"):
+        assert phrase in lower, f"[0.4.5-beta] should mention {phrase}"
+
+
+def test_current_ap_version_is_045_beta() -> None:
     version_php = VERSION_PHP.read_text(encoding="utf-8")
     match = re.search(
         r"define\s*\(\s*['\"]AP_VERSION['\"]\s*,\s*['\"]([^'\"]+)['\"]\s*\)",
         version_php,
     )
     assert match, "ap-includes/version.php should define AP_VERSION"
-    assert match.group(1) == "0.4.4-beta", (
-        "AP_VERSION must be 0.4.4-beta for this release "
+    assert match.group(1) == "0.4.5-beta", (
+        "AP_VERSION must be 0.4.5-beta for this release "
         f"(found {match.group(1)})"
     )
 
