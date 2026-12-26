@@ -636,6 +636,171 @@ class AP_Admin_Analytics
     }
 
     /**
+     * Attribution tables for the Analytics screen (SPEC D12).
+     *
+     * Four breakdowns (Value, Hits, Uniques), Source x Landing Page, the short
+     * link leaderboard, and top referrer hosts. Text cells are escaped. Hit
+     * and unique counts are integers.
+     *
+     * @param array<string, mixed> $report Payload from {@see getReport()}.
+     */
+    public static function renderAttributionTables(array $report): string
+    {
+        $breakdowns = [];
+        if (isset($report['breakdowns']) && is_array($report['breakdowns'])) {
+            $breakdowns = $report['breakdowns'];
+        }
+        $valueColumns = self::attributionValueColumns();
+
+        $html = '<div class="ap-analytics-attribution">';
+        $html .= '<div class="ap-analytics-grid ap-analytics-breakdowns">';
+        $html .= self::renderMetricSection(
+            'Source',
+            'ap-analytics-sources-title',
+            $valueColumns,
+            self::metricRows($breakdowns['sources'] ?? null)
+        );
+        $html .= self::renderMetricSection(
+            'Medium',
+            'ap-analytics-mediums-title',
+            $valueColumns,
+            self::metricRows($breakdowns['mediums'] ?? null)
+        );
+        $html .= self::renderMetricSection(
+            'Campaign',
+            'ap-analytics-campaigns-title',
+            $valueColumns,
+            self::metricRows($breakdowns['campaigns'] ?? null)
+        );
+        $html .= self::renderMetricSection(
+            'Content',
+            'ap-analytics-contents-title',
+            $valueColumns,
+            self::metricRows($breakdowns['contents'] ?? null)
+        );
+        $html .= '</div>';
+        $html .= self::renderMetricSection(
+            'Source x Landing Page',
+            'ap-analytics-landing-title',
+            [
+                ['key' => 'source', 'label' => 'Source', 'int' => false],
+                ['key' => 'path', 'label' => 'Landing page', 'int' => false],
+                ['key' => 'hits', 'label' => 'Hits', 'int' => true],
+                ['key' => 'uniques', 'label' => 'Uniques', 'int' => true],
+            ],
+            self::metricRows($report['source_landing'] ?? null)
+        );
+        $html .= self::renderMetricSection(
+            'Short link leaderboard',
+            'ap-analytics-leaderboard-title',
+            [
+                ['key' => 'slug', 'label' => 'Slug', 'int' => false],
+                ['key' => 'hits', 'label' => 'Hits', 'int' => true],
+                ['key' => 'uniques', 'label' => 'Uniques', 'int' => true],
+            ],
+            self::metricRows($report['short_links'] ?? null)
+        );
+        $html .= self::renderMetricSection(
+            'Top referrer hosts',
+            'ap-analytics-referrer-hosts-title',
+            [
+                ['key' => 'referrer_host', 'label' => 'Host', 'int' => false],
+                ['key' => 'hits', 'label' => 'Hits', 'int' => true],
+                ['key' => 'uniques', 'label' => 'Uniques', 'int' => true],
+            ],
+            self::metricRows($report['top_referrer_hosts'] ?? null)
+        );
+        $html .= '</div>';
+
+        return $html;
+    }
+
+    /**
+     * @return list<array{key: string, label: string, int: bool}>
+     */
+    private static function attributionValueColumns(): array
+    {
+        return [
+            ['key' => 'value', 'label' => 'Value', 'int' => false],
+            ['key' => 'hits', 'label' => 'Hits', 'int' => true],
+            ['key' => 'uniques', 'label' => 'Uniques', 'int' => true],
+        ];
+    }
+
+    /**
+     * @param list<array{key: string, label: string, int: bool}> $columns
+     * @param list<array<string, mixed>>                         $rows
+     */
+    private static function renderMetricSection(
+        string $heading,
+        string $headingId,
+        array $columns,
+        array $rows
+    ): string {
+        $html = '<section class="ap-metabox ap-analytics-widget" aria-labelledby="'
+            . ap_esc_attr($headingId) . '">';
+        $html .= '<h2 id="' . ap_esc_attr($headingId) . '" class="ap-metabox-title">'
+            . ap_esc_html($heading) . '</h2>';
+        $html .= '<div class="ap-metabox-body"><div class="ap-table-scroll">';
+        $html .= '<table class="ap-table ap-analytics-table"><thead><tr>';
+        foreach ($columns as $column) {
+            $class = !empty($column['int']) ? ' class="ap-num"' : '';
+            $html .= '<th scope="col"' . $class . '>' . ap_esc_html($column['label']) . '</th>';
+        }
+        $html .= '</tr></thead><tbody>';
+        if ($rows === []) {
+            $html .= '<tr><td colspan="' . count($columns) . '">'
+                . ap_esc_html('No data in this range.') . '</td></tr>';
+        } else {
+            foreach ($rows as $row) {
+                $html .= '<tr>';
+                foreach ($columns as $column) {
+                    $html .= self::metricCell($row, $column);
+                }
+                $html .= '</tr>';
+            }
+        }
+        $html .= '</tbody></table></div></div></section>';
+
+        return $html;
+    }
+
+    /**
+     * @param array<string, mixed>                             $row
+     * @param array{key: string, label: string, int: bool}    $column
+     */
+    private static function metricCell(array $row, array $column): string
+    {
+        $key = $column['key'];
+        if (!empty($column['int'])) {
+            return '<td class="ap-num">' . (int) ($row[$key] ?? 0) . '</td>';
+        }
+        $raw = trim((string) ($row[$key] ?? ''));
+        $shown = self::truncateLabel($raw, 72);
+
+        return '<td><span class="ap-analytics-label" title="' . ap_esc_attr($raw) . '">'
+            . ap_esc_html($shown) . '</span></td>';
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private static function metricRows(mixed $rows): array
+    {
+        if (!is_array($rows)) {
+            return [];
+        }
+        $out = [];
+        foreach ($rows as $row) {
+            if (is_array($row)) {
+                $out[] = $row;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
      * Accept a real YYYY-MM-DD day, or null when the value is not one.
      */
     private static function normalizeDay(mixed $value): ?string

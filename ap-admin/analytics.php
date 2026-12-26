@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Tools — Analytics (local pageview reports + settings).
+ * Tools — Analytics (local pageview reports, marketing attribution, settings).
  *
  * Privacy-respecting site analytics: data stays in this site's database.
  * No third-party scripts, pixels, or external endpoints. Not related to
@@ -27,11 +27,24 @@ AP_Admin::consumeQueryNotice();
 if (AP_Admin_Analytics::isSettingsPost()) {
     $result = AP_Admin_Analytics::saveSettingsFromPost($_POST, $userId, $db);
     if (!empty($result['ok'])) {
-        $daysKeep = AP_Admin_Analytics::sanitizeDays($_GET['days'] ?? AP_Admin_Analytics::DEFAULT_DAYS);
+        $kept = AP_Admin_Analytics::resolveRange([
+            'days' => $_GET['days'] ?? AP_Admin_Analytics::DEFAULT_DAYS,
+            'range' => $_GET['range'] ?? '',
+            'from' => $_GET['from'] ?? null,
+            'to' => $_GET['to'] ?? null,
+        ]);
         $redirectArgs = [
             'message' => (string) ($result['message_key'] ?? 'analytics_saved'),
-            'days' => (string) $daysKeep,
         ];
+        if ($kept['range_key'] === 'custom') {
+            $redirectArgs['from'] = substr($kept['since'], 0, 10);
+            $untilTs = strtotime($kept['until']);
+            $redirectArgs['to'] = $untilTs !== false
+                ? date('Y-m-d', $untilTs - 86400)
+                : $redirectArgs['from'];
+        } else {
+            $redirectArgs['range'] = $kept['range_key'];
+        }
         AP_Admin::redirect(AP_Admin::url('analytics.php', $redirectArgs));
     }
     AP_Admin::addNotice(
@@ -40,10 +53,15 @@ if (AP_Admin_Analytics::isSettingsPost()) {
     );
 }
 
-$daysParam = isset($_GET['days']) ? $_GET['days'] : AP_Admin_Analytics::DEFAULT_DAYS;
-$days = AP_Admin_Analytics::sanitizeDays($daysParam);
-$report = AP_Admin_Analytics::getReport($db, ['days' => $days]);
+$report = AP_Admin_Analytics::getReport($db, [
+    'days' => $_GET['days'] ?? AP_Admin_Analytics::DEFAULT_DAYS,
+    'range' => $_GET['range'] ?? '',
+    'from' => $_GET['from'] ?? null,
+    'to' => $_GET['to'] ?? null,
+]);
 
+$days = (int) $report['days'];
+$rangeKey = (string) $report['range_key'];
 $summary = $report['summary'];
 $topPaths = $report['top_paths'];
 $topReferrers = $report['top_referrers'];
@@ -69,6 +87,38 @@ $dailyEmpty = AP_Admin_Analytics::emptyStateFor(
     $days,
     $daily === [] || !$hasHits || $maxDaily === 0
 );
+$totals = is_array($report['totals'] ?? null) ? $report['totals'] : ['hits' => 0, 'uniques' => 0];
+$rangeChoices = [
+    'today' => 'Today',
+    '7d' => '7d',
+    '14d' => '14d',
+    '30d' => '30d',
+    '90d' => '90d',
+    'all' => 'All time',
+];
+foreach (AP_Admin_Analytics::ALLOWED_DAYS as $allowedWindow) {
+    $allowedKey = (string) $allowedWindow . 'd';
+    if (!array_key_exists($allowedKey, $rangeChoices)) {
+        $rangeChoices[$allowedKey] = $allowedKey;
+    }
+}
+$fromDisplay = '';
+$toDisplay = '';
+if ($rangeKey === 'custom') {
+    $fromDisplay = substr((string) ($report['range']['since'] ?? ''), 0, 10);
+    $untilTs = strtotime((string) ($report['range']['until'] ?? ''));
+    if ($untilTs !== false) {
+        $toDisplay = date('Y-m-d', $untilTs - 86400);
+    }
+}
+$rangeCaption = match ($rangeKey) {
+    'today' => 'today',
+    'all' => 'all time',
+    'custom' => ($fromDisplay !== '' && $toDisplay !== '')
+        ? $fromDisplay . ' to ' . $toDisplay
+        : 'selected dates',
+    default => 'last ' . $days . ' day' . ($days === 1 ? '' : 's'),
+};
 
 $ap_admin_title = 'Analytics';
 $ap_admin_screen = 'analytics';
@@ -194,20 +244,55 @@ require __DIR__ . '/admin-header.php';
 </section>
 
 <nav class="ap-tabs ap-analytics-days-tabs" aria-label="Report window">
-    <?php foreach (AP_Admin_Analytics::ALLOWED_DAYS as $window) : ?>
-        <a class="ap-tab<?php echo $days === $window ? ' is-active' : ''; ?>"
-           href="<?php echo ap_esc_url(AP_Admin::url('analytics.php', ['days' => (string) $window])); ?>">
-            <?php echo (int) $window; ?> days
+    <?php foreach ($rangeChoices as $rangeChoice => $rangeLabel) : ?>
+        <a class="ap-tab<?php echo $rangeKey === $rangeChoice ? ' is-active' : ''; ?>"
+           href="<?php echo ap_esc_url(AP_Admin::url('analytics.php', ['range' => $rangeChoice])); ?>">
+            <?php echo ap_esc_html($rangeLabel); ?>
         </a>
     <?php endforeach; ?>
 </nav>
+
+<form method="get" action="<?php echo ap_esc_url(AP_Admin::url('analytics.php')); ?>"
+    class="ap-form ap-analytics-range-form">
+    <?php if ($rangeKey !== 'custom') : ?>
+        <input type="hidden" name="range" value="<?php echo ap_esc_attr($rangeKey); ?>">
+    <?php endif; ?>
+    <p class="ap-field">
+        <label for="ap-analytics-from">From</label>
+        <input type="date" name="from" id="ap-analytics-from" value="<?php echo ap_esc_attr($fromDisplay); ?>">
+    </p>
+    <p class="ap-field">
+        <label for="ap-analytics-to">To</label>
+        <input type="date" name="to" id="ap-analytics-to" value="<?php echo ap_esc_attr($toDisplay); ?>">
+    </p>
+    <p class="ap-form-actions">
+        <button type="submit" class="button">Apply</button>
+    </p>
+</form>
+
+<p class="ap-analytics-totals">
+    <span class="ap-analytics-totals-count"><?php echo (int) ($totals['hits'] ?? 0); ?></span>
+    hits
+    <span class="ap-analytics-totals-count"><?php echo (int) ($totals['uniques'] ?? 0); ?></span>
+    uniques
+</p>
+<p class="ap-muted ap-analytics-noise-note">
+    Not-found (404), scanner and bot requests are left out of these counts.
+</p>
+<p class="ap-analytics-short-links">
+    <a href="<?php echo ap_esc_url(AP_Admin::url('analytics-links.php')); ?>">Short links</a>
+</p>
+
+<?php
+echo AP_Admin_Analytics::renderAttributionTables($report); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in helper
+?>
 
 <div class="ap-analytics-grid">
     <!-- Top paths -->
     <section class="ap-metabox ap-analytics-widget" aria-labelledby="ap-analytics-paths-title">
         <h2 id="ap-analytics-paths-title" class="ap-metabox-title">
             Top paths
-            <span class="ap-metabox-meta">(last <?php echo (int) $days; ?> days)</span>
+            <span class="ap-metabox-meta">(<?php echo ap_esc_html($rangeCaption); ?>)</span>
         </h2>
         <div class="ap-metabox-body">
             <?php if ($topPaths === []) : ?>
@@ -243,7 +328,7 @@ require __DIR__ . '/admin-header.php';
     <section class="ap-metabox ap-analytics-widget" aria-labelledby="ap-analytics-referrers-title">
         <h2 id="ap-analytics-referrers-title" class="ap-metabox-title">
             Top referrers
-            <span class="ap-metabox-meta">(last <?php echo (int) $days; ?> days)</span>
+            <span class="ap-metabox-meta">(<?php echo ap_esc_html($rangeCaption); ?>)</span>
         </h2>
         <div class="ap-metabox-body">
             <?php if ($topReferrers === []) : ?>
@@ -280,7 +365,7 @@ require __DIR__ . '/admin-header.php';
 <section class="ap-metabox ap-analytics-daily" aria-labelledby="ap-analytics-daily-title">
     <h2 id="ap-analytics-daily-title" class="ap-metabox-title">
         Daily pageviews
-        <span class="ap-metabox-meta">(last <?php echo (int) $days; ?> days)</span>
+        <span class="ap-metabox-meta">(<?php echo ap_esc_html($rangeCaption); ?>)</span>
     </h2>
     <div class="ap-metabox-body">
         <?php if ($daily === [] || !$hasHits || $maxDaily === 0) : ?>

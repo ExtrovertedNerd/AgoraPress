@@ -3211,6 +3211,41 @@ body.ap-admin.rtl .skip-link {
     background: var(--ap-table-stripe);
 }
 
+.ap-analytics-range-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.75rem 1rem;
+    margin: 0 0 1.25rem;
+}
+
+.ap-analytics-range-form .ap-field,
+.ap-analytics-range-form .ap-form-actions {
+    margin: 0;
+}
+
+.ap-analytics-totals {
+    margin: 0 0 0.35rem;
+    font-size: 1.05rem;
+}
+
+.ap-analytics-totals-count {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.ap-analytics-noise-note {
+    margin: 0 0 0.75rem;
+}
+
+.ap-analytics-short-links {
+    margin: 0 0 1.25rem;
+}
+
+.ap-analytics-breakdowns {
+    margin-bottom: 1rem;
+}
+
 @media (max-width: 782px) {
     .ap-analytics-stat-count {
         font-size: 1.45rem;

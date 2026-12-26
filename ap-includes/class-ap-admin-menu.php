@@ -352,6 +352,7 @@ class AP_Admin_Menu
             'erase-personal-data.php' => 'tools',
             'update-core.php' => 'tools',
             'analytics.php' => 'tools',
+            'analytics-links.php' => 'tools',
             // Legacy WP aliases
             'management.php' => 'tools',
         ];

@@ -529,6 +529,7 @@
 | `options-articles.php` | Article settings | `manage_options` | [admin.md](admin.md#settings) |
 | `options-hall-of-fame.php` | Voluntary handshake (join / leave / dismiss) | `manage_options` | [admin.md](admin.md#hall-of-fame-handshake) |
 | `analytics.php` | Tools → Analytics | `manage_options` | [admin.md](admin.md#tools) |
+| `analytics-links.php` | Tools → Short links (`/go/<slug>` create, edit, activate, deactivate, delete) | `manage_options` | [admin.md](admin.md#tools) |
 | `site-health.php` | Tools → Site Health (outbound-mail last error; does **not** send) | `view_site_health` (`manage_options` fallback) | [admin.md](admin.md#tools) · [troubleshooting.md](troubleshooting.md#mail-not-arriving) |
 | `updates.php` | Unified Updates (core, themes, plugins, Update All; hidden when 0 updates) | `update_core` / `install_themes` / `install_plugins` | [admin.md](admin.md#tools) · [updates.md](updates.md) |
 | `update-core.php` | Tools → Update Core | `update_core` | [admin.md](admin.md#tools) · [updates.md](updates.md) |
