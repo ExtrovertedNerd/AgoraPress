@@ -93,6 +93,8 @@ class AP_DB
 
     public string $analytics_daily = '';
 
+    public string $analytics_links = '';
+
     private PDO $pdo;
 
     private string $driver;
@@ -275,6 +277,7 @@ class AP_DB
             'topic_subscriptions',
             'analytics_hits',
             'analytics_daily',
+            'analytics_links',
         ];
     }
 

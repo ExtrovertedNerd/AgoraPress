@@ -1,11 +1,11 @@
 # Database schema
 
-This is the **schema guide** for AgoraPress **`0.3.13-beta`** (schema `AP_DB_VERSION` **14**). It describes tables, numbered migrations, the configurable prefix (default **`ap_`**), and multi-driver notes **as built**.
+This is the **schema guide** for AgoraPress **`0.3.13-beta`** (schema `AP_DB_VERSION` **15**). It describes tables, numbered migrations, the configurable prefix (default **`ap_`**), and multi-driver notes **as built**.
 
 AgoraPress uses a **versioned migration system**. Schema supports **MySQL 8+ / MariaDB 10.6+**, **SQLite 3.35+**, and **PostgreSQL**. Operator apply path: [install.md](install.md) (fresh) and [updates.md](updates.md) / `php ap-cli db migrate` ([cli.md](cli.md)). Forum column semantics: [forums.md](forums.md). Local analytics options: [admin.md](admin.md).
 
 **Source:** `ap-includes/schema/migrations/`, `class-ap-migrator.php`, `class-ap-migration.php`, `class-ap-db.php`  
-**Target schema version:** `AP_DB_VERSION` in `ap-includes/version.php` (currently **14**, AgoraPress `0.3.13-beta`)
+**Target schema version:** `AP_DB_VERSION` in `ap-includes/version.php` (currently **15**, AgoraPress `0.3.13-beta`)
 
 Do not invent tables. If a base name is not in this file and not in `ap_all_base_tables()`, it is **not in core**.
 
@@ -57,6 +57,7 @@ php ap-cli db check
 | 12 | `0012_topic_type_enum.php` | **No new table.** Enum backfill only. Canonical `topics.topic_type` values `standard` \| `sticky` \| `announcement` \| `rules`. Backfills `normal`→`standard`, `announce`/`global`→`announcement`, empty/unknown→`standard`. `sticky` is unchanged. `rules` is new (no legacy source). Column default becomes `standard` where the driver supports it (MySQL/MariaDB `MODIFY`; PostgreSQL `SET DEFAULT`; SQLite leaves DEFAULT to the application). Extra types are **not in core**. |
 | 13 | `0013_topic_subscriptions.php` | `topic_subscriptions` (`user_id`, `topic_id`, `created_at`; unique `(user_id, topic_id)`; index on `topic_id`). Seeds `forum_topic_notify_enabled` `'0'`, `forum_notify_max_per_minute` `'4'`. Does **not** backfill usermeta `forum_notify_email`. Unread tables unchanged. |
 | 14 | `0014_activity_log.php` | `activity_log` (`actor_id`, `target_id`, `field_name`, `created_at`, `ip`). Field name is `password` or `user_email`. No password, hash, or address column. |
+| 15 | `0015_analytics_attribution.php` | `analytics_hits` gains `utm_source`, `utm_medium`, `utm_campaign`, `utm_content`, `utm_term`, `referrer_host`, `visitor_hash`, `go_slug` (NOT NULL, default `''`). New table `analytics_links` for `/go/<slug>` short links. Idempotent: each hit column is added only when missing; the links table uses `CREATE TABLE IF NOT EXISTS`. |
 
 Also created by the migrator infrastructure: **`{prefix}schema_migrations`**.
 
@@ -329,8 +330,37 @@ Reports still work when collection is disabled (historical data). Defaults exclu
 | `referrer` | Optional truncated referrer |
 | `ua_class` | Optional coarse class: `browser` / `bot` / `other` (not full UA) |
 | `is_admin` | `1` when hit is flagged as logged-in admin traffic |
+| `utm_source` | Lowercased, tag-stripped, length-capped (100). `''` when absent. Schema **15** |
+| `utm_medium` | Same rules as `utm_source` |
+| `utm_campaign` | Same rules as `utm_source` |
+| `utm_content` | Same rules as `utm_source` |
+| `utm_term` | Same rules as `utm_source` |
+| `referrer_host` | Lowercase host, port dropped, one leading `www.` removed. `''` when missing, unparsable, or this site. Max 191 |
+| `visitor_hash` | 32 hex chars. Daily salted HMAC of the client IP and user-agent. The raw IP and the raw user-agent are not stored |
+| `go_slug` | Optional short-link slug stored with the hit. `''` when absent. Max 64 |
 
 Indexes on `hit_time`, `path`, `object_id`, `status_code`, `ua_class`.
+
+On each recorded public hit, `AP_Analytics` copies the five UTM query parameters from `REQUEST_URI`, the normalized referrer host, and the daily visitor hash. Callers that omit those keys store `''`.
+
+### analytics_links
+
+Short-link rows for `/go/<slug>` (schema **15**). Columns match migration `0015_analytics_attribution.php`.
+
+| Column | Notes |
+|--------|-------|
+| `link_id` | PK |
+| `slug` | Unique. Lowercase `[a-z0-9_-]`, 1–64 characters |
+| `destination` | Site-relative path starting with `/`, or an absolute `http` / `https` URL |
+| `utm_source` | Optional tag. Same sanitizing rules as hit UTMs. `''` when absent |
+| `utm_medium` | Optional tag |
+| `utm_campaign` | Optional tag |
+| `utm_content` | Optional tag |
+| `is_active` | `1` active (default) |
+| `created_at` | Insert time |
+| `updated_at` | Last save |
+
+Unique index on `slug`.
 
 ### analytics_daily
 
@@ -359,7 +389,7 @@ users ──┬── posts / postmeta
         ├── topic_track / forum_track / topic_subscriptions / online
         └── warnings / bans
 
-analytics_hits / analytics_daily  (optional local analytics; path or object_id → posts)
+analytics_hits / analytics_daily / analytics_links  (optional local analytics; path or object_id → posts)
 
 forums → topics → forum_posts → forum_attachments → media (posts attachment type)
 terms ← term_taxonomy ← term_relationships → posts
@@ -400,7 +430,7 @@ Always:
 | terms* | `AP_Taxonomy` |
 | comments* | `AP_Comment` |
 | forums* | `AP_Forum`, `AP_Forum_Front`, `AP_Forum_Moderation`, `AP_Forum_Permissions`, `AP_Group`, `AP_Private_Message`, `AP_Online`, `AP_Forum_Read`, `AP_Forum_Attachment` |
-| analytics_hits / analytics_daily | `AP_Analytics` (config, recorder, prune, aggregation); ACP `AP_Admin_Analytics` |
+| analytics_hits / analytics_daily / analytics_links | `AP_Analytics` (config, recorder, prune, aggregation, UTM / referrer host / visitor hash); ACP `AP_Admin_Analytics` |
 
 See also [hooks.md](hooks.md) for lifecycle actions fired around inserts/updates that plugins can listen to instead of writing SQL.
 

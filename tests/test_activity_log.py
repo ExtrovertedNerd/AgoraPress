@@ -44,7 +44,7 @@ def test_db_version_includes_activity_log() -> None:
     src = VERSION.read_text(encoding="utf-8")
     match = re.search(r"define\('AP_DB_VERSION',\s*'(\d+)'\)", src)
     assert match is not None
-    assert int(match.group(1)) == 14
+    assert int(match.group(1)) == 15
     assert "Version 14" in src
     assert "activity_log" in src
     assert "The password is not stored" in src
@@ -104,8 +104,8 @@ def test_record_stores_field_name_never_the_secret() -> None:
         ]);
         $db = AP_DB::fromPdo($pdo, 'sqlite', 'ap_');
         $m = new AP_Migrator($db, AP_Migrator::defaultMigrationsPath());
-        if ((int) AP_DB_VERSION !== 14) {{
-            fwrite(STDERR, "AP_DB_VERSION expected 14\\n");
+        if ((int) AP_DB_VERSION !== 15) {{
+            fwrite(STDERR, "AP_DB_VERSION expected 15\\n");
             exit(1);
         }}
         $m->migrate(13);
@@ -122,8 +122,12 @@ def test_record_stores_field_name_never_the_secret() -> None:
             exit(3);
         }}
         $applied = $m->migrate();
-        if (count($applied) !== 1 || (int) $applied[0]['version'] !== 14) {{
-            fwrite(STDERR, "v14 not applied cleanly\\n");
+        if (count($applied) !== 2 || (int) $applied[0]['version'] !== 14 || (int) $applied[1]['version'] !== 15) {{
+            fwrite(STDERR, "v14 and v15 not applied cleanly\\n");
+            exit(4);
+        }}
+        if ($m->getCurrentVersion() !== 15) {{
+            fwrite(STDERR, "current version expected 15\\n");
             exit(4);
         }}
         if ($db->activity_log !== 'ap_activity_log') {{

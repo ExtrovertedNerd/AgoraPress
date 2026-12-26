@@ -35,12 +35,22 @@
  *   override with filter `ap_analytics_exclude_admins`)
  * - HTTP `DNT: 1` (Do Not Track) when present
  * - Non-GET/HEAD methods
+ * - Short-link paths (`/go/…`). {@see AP_Analytics_Links} logs those before the 302,
+ *   so the shutdown recorder must not count them again.
  *
  * **404s:** recorded by default with `status_code=404` (useful for broken-link
  * reports). Disable via filter `ap_analytics_record_404` → false.
  *
  * **Admin browsing the public site:** excluded when they have `manage_options`.
  * If a hit is still recorded (filter override), `is_admin` is set to 1.
+ *
+ * **Attribution:** each recorded hit also stores the five standard UTM
+ * parameters from the query string (lowercased, tag-stripped, and capped at
+ * {@see MAX_UTM_LENGTH}), `referrer_host` (lowercase host with a leading
+ * `www.` removed; empty when the referrer is missing, unparsable, or this
+ * site), and `visitor_hash` (32 hex chars, a daily salted HMAC of the client
+ * IP and user-agent). The client IP and the raw user-agent stay in memory
+ * for that HMAC only.
  *
  * ## Retention prune (cron)
  *
@@ -79,6 +89,12 @@ class AP_Analytics
      */
     public const OPTION_RETENTION_DAYS = 'analytics_retention_days';
 
+    /**
+     * Option: per-install secret for {@see visitorHash()} when no site salt
+     * is defined. Generated once.
+     */
+    public const OPTION_HASH_SECRET = 'analytics_hash_secret';
+
     /** Default for {@see OPTION_ENABLED}: collection off until admin opts in. */
     public const DEFAULT_ENABLED = false;
 
@@ -95,6 +111,31 @@ class AP_Analytics
     public const MAX_PATH_LENGTH = 512;
 
     public const MAX_REFERRER_LENGTH = 512;
+
+    /** Maximum stored length of one UTM value, in characters. */
+    public const MAX_UTM_LENGTH = 100;
+
+    /**
+     * UTM query keys copied onto each hit.
+     *
+     * @var list<string>
+     */
+    private const UTM_KEYS = [
+        'utm_source',
+        'utm_medium',
+        'utm_campaign',
+        'utm_content',
+        'utm_term',
+    ];
+
+    /** Stored length of {@see visitorHash()}. */
+    private const VISITOR_HASH_LENGTH = 32;
+
+    /** Schema max length for referrer_host. */
+    private const MAX_REFERRER_HOST_LENGTH = 191;
+
+    /** Schema max length for go_slug. */
+    private const MAX_GO_SLUG_LENGTH = 64;
 
     /** Coarse user-agent classes (not full UA storage). */
     public const UA_BROWSER = 'browser';
@@ -120,6 +161,12 @@ class AP_Analytics
 
     /** Whether a hit was already written this request (at most one). */
     private static bool $recordedThisRequest = false;
+
+    /**
+     * Visitor-hash secret for this process when the option row is not used.
+     * Keeps same-day hashes stable if the options table is unreachable.
+     */
+    private static string $hashSecretMemo = '';
 
     // -------------------------------------------------------------------------
     // Config
@@ -554,6 +601,10 @@ class AP_Analytics
         }
 
         $path = self::currentRequestPath();
+        // /go/<slug> is logged by AP_Analytics_Links, then redirected. Never here.
+        if (str_starts_with($path, '/go/')) {
+            $should = false;
+        }
         if (self::isAdminPath($path)) {
             $should = false;
         }
@@ -604,7 +655,10 @@ class AP_Analytics
      * Insert a hit row. Returns hit_id on success, 0 on failure / disabled.
      *
      * @param array<string, mixed> $data Keys: path, object_id, status_code, referrer,
-     *                                   ua_class, is_admin, hit_time (optional).
+     *                                   ua_class, is_admin, hit_time (optional),
+     *                                   utm_source, utm_medium, utm_campaign, utm_content,
+     *                                   utm_term, referrer_host, visitor_hash, go_slug.
+     *                                   Missing attribution keys are stored as ''.
      * @param array<string, mixed> $args check_enabled (default true), check_should (default false)
      */
     public static function recordHit(array $data, ?AP_DB $db = null, array $args = []): int
@@ -638,6 +692,15 @@ class AP_Analytics
             $hitTime = self::nowLocal();
         }
 
+        $utmSource = self::sanitizeUtmValue($data['utm_source'] ?? '');
+        $utmMedium = self::sanitizeUtmValue($data['utm_medium'] ?? '');
+        $utmCampaign = self::sanitizeUtmValue($data['utm_campaign'] ?? '');
+        $utmContent = self::sanitizeUtmValue($data['utm_content'] ?? '');
+        $utmTerm = self::sanitizeUtmValue($data['utm_term'] ?? '');
+        $referrerHost = self::sanitizeStoredReferrerHost($data['referrer_host'] ?? '');
+        $visitorHash = self::sanitizeVisitorHash($data['visitor_hash'] ?? '');
+        $goSlug = self::sanitizeGoSlug($data['go_slug'] ?? '');
+
         try {
             $result = $db->insert('analytics_hits', [
                 'hit_time' => $hitTime,
@@ -647,6 +710,14 @@ class AP_Analytics
                 'referrer' => $referrer,
                 'ua_class' => $uaClass,
                 'is_admin' => $isAdmin,
+                'utm_source' => $utmSource,
+                'utm_medium' => $utmMedium,
+                'utm_campaign' => $utmCampaign,
+                'utm_content' => $utmContent,
+                'utm_term' => $utmTerm,
+                'referrer_host' => $referrerHost,
+                'visitor_hash' => $visitorHash,
+                'go_slug' => $goSlug,
             ]);
         } catch (Throwable) {
             return 0;
@@ -702,6 +773,8 @@ class AP_Analytics
 
         $ua = (string) ($_SERVER['HTTP_USER_AGENT'] ?? '');
         $referrer = (string) ($_SERVER['HTTP_REFERER'] ?? '');
+        $hitTime = self::nowLocal();
+        $utms = self::utmFromQuery(self::currentRequestQuery());
 
         return [
             'path' => self::normalizePath($path),
@@ -710,7 +783,18 @@ class AP_Analytics
             'referrer' => self::truncateReferrer($referrer),
             'ua_class' => self::classifyUserAgent($ua),
             'is_admin' => self::currentUserIsAdmin($db) ? 1 : 0,
-            'hit_time' => self::nowLocal(),
+            'hit_time' => $hitTime,
+            'utm_source' => $utms['utm_source'],
+            'utm_medium' => $utms['utm_medium'],
+            'utm_campaign' => $utms['utm_campaign'],
+            'utm_content' => $utms['utm_content'],
+            'utm_term' => $utms['utm_term'],
+            'referrer_host' => self::referrerHost($referrer, self::requestSiteHost($db)),
+            'visitor_hash' => self::visitorHash(
+                self::currentClientIp(),
+                $ua,
+                self::dayFromHitTime($hitTime)
+            ),
         ];
     }
 
@@ -850,6 +934,363 @@ class AP_Analytics
         }
 
         return self::UA_OTHER;
+    }
+
+    /**
+     * Normalize one UTM value for storage.
+     *
+     * Non-strings become ''. Tags and control characters (including NUL) are
+     * removed, then the value is trimmed, lowercased, and capped at
+     * {@see MAX_UTM_LENGTH}.
+     */
+    public static function sanitizeUtmValue(mixed $value): string
+    {
+        if (!is_string($value)) {
+            return '';
+        }
+
+        $value = self::stripControlChars($value);
+        $value = strip_tags($value);
+        $value = self::stripControlChars($value);
+        $value = trim($value);
+        if ($value === '') {
+            return '';
+        }
+
+        return self::truncateUtf8(self::lowerUtf8($value), self::MAX_UTM_LENGTH);
+    }
+
+    /**
+     * Read the five standard UTM parameters from a raw query string.
+     *
+     * Array values (for example `utm_source[]=`) become ''.
+     *
+     * @return array{
+     *     utm_source: string,
+     *     utm_medium: string,
+     *     utm_campaign: string,
+     *     utm_content: string,
+     *     utm_term: string
+     * }
+     */
+    public static function utmFromQuery(string $query): array
+    {
+        $out = [
+            'utm_source' => '',
+            'utm_medium' => '',
+            'utm_campaign' => '',
+            'utm_content' => '',
+            'utm_term' => '',
+        ];
+
+        $query = ltrim($query, "? \t");
+        if ($query === '') {
+            return $out;
+        }
+
+        $parsed = [];
+        parse_str($query, $parsed);
+        foreach (self::UTM_KEYS as $key) {
+            if (!isset($parsed[$key]) || !is_string($parsed[$key])) {
+                continue;
+            }
+            $out[$key] = self::sanitizeUtmValue($parsed[$key]);
+        }
+
+        return $out;
+    }
+
+    /**
+     * Lowercase referrer host with the port and one leading `www.` removed.
+     *
+     * Returns '' when $referrer is empty or has no host, or when that host is
+     * this site (internal navigation). An empty $siteHost uses the host of
+     * {@see ap_home_url()}.
+     */
+    public static function referrerHost(string $referrer, string $siteHost = ''): string
+    {
+        $referrer = trim($referrer);
+        if ($referrer === '') {
+            return '';
+        }
+
+        $parsed = parse_url($referrer, PHP_URL_HOST);
+        if (!is_string($parsed) || $parsed === '') {
+            return '';
+        }
+
+        $host = self::normalizedHost($parsed);
+        if ($host === '') {
+            return '';
+        }
+
+        if (trim($siteHost) === '') {
+            $siteHost = self::requestSiteHost(null);
+        }
+        $site = self::normalizedHost($siteHost);
+        if ($site !== '' && $host === $site) {
+            return '';
+        }
+
+        return self::truncateUtf8($host, self::MAX_REFERRER_HOST_LENGTH);
+    }
+
+    /**
+     * Daily privacy-safe visitor id: first 32 hex chars of an HMAC.
+     *
+     * The daily key is HMAC-SHA256 of `ap_analytics|{day}` keyed by the site
+     * secret. $ip and $ua are hashed only; this method does not store them.
+     */
+    public static function visitorHash(string $ip, string $ua, string $day): string
+    {
+        $dailySalt = hash_hmac('sha256', 'ap_analytics|' . $day, self::siteSecret());
+        $full = hash_hmac('sha256', $ip . '|' . $ua, $dailySalt);
+
+        return substr($full, 0, self::VISITOR_HASH_LENGTH);
+    }
+
+    /**
+     * Drop Unicode control characters, including NUL.
+     */
+    private static function stripControlChars(string $value): string
+    {
+        $clean = preg_replace('/\p{Cc}+/u', '', $value);
+        if (is_string($clean)) {
+            return $clean;
+        }
+
+        $clean = preg_replace('/[\x00-\x1F\x7F]/', '', $value);
+
+        return is_string($clean) ? $clean : str_replace("\0", '', $value);
+    }
+
+    /**
+     * UTF-8 lowercase when mbstring is present.
+     */
+    private static function lowerUtf8(string $value): string
+    {
+        if (function_exists('mb_strtolower')) {
+            return mb_strtolower($value, 'UTF-8');
+        }
+
+        return strtolower($value);
+    }
+
+    /**
+     * Lowercase a host, drop a trailing dot, a leftover :port, and one leading www.
+     */
+    private static function normalizedHost(string $host): string
+    {
+        $host = trim($host);
+        if ($host === '') {
+            return '';
+        }
+        if (str_contains($host, '://')) {
+            $parsed = parse_url($host, PHP_URL_HOST);
+            $host = is_string($parsed) ? $parsed : '';
+        }
+
+        $host = rtrim(self::lowerUtf8(trim($host)), '.');
+        if ($host === '') {
+            return '';
+        }
+
+        // Bracketed IPv6 stays intact. A trailing :port on a name is removed.
+        if (!str_starts_with($host, '[') && str_contains($host, ':')) {
+            $host = explode(':', $host, 2)[0];
+        }
+        if (str_starts_with($host, 'www.')) {
+            $host = substr($host, 4);
+        }
+
+        return $host;
+    }
+
+    /**
+     * Host string safe for the referrer_host column. '' when unusable.
+     */
+    private static function sanitizeStoredReferrerHost(mixed $value): string
+    {
+        if (!is_string($value)) {
+            return '';
+        }
+
+        $value = trim(strip_tags(self::stripControlChars($value)));
+        if ($value === '') {
+            return '';
+        }
+        if (str_contains($value, '://') || str_starts_with($value, '//')) {
+            $parsed = parse_url($value, PHP_URL_HOST);
+            $value = is_string($parsed) ? $parsed : '';
+        }
+
+        $host = self::normalizedHost($value);
+        if ($host === '' || str_contains($host, '/') || str_contains($host, ' ')) {
+            return '';
+        }
+
+        return self::truncateUtf8($host, self::MAX_REFERRER_HOST_LENGTH);
+    }
+
+    /**
+     * Keep a 32-char hex visitor hash. Anything else, including a raw IP, is ''.
+     */
+    private static function sanitizeVisitorHash(mixed $value): string
+    {
+        if (!is_string($value)) {
+            return '';
+        }
+
+        $value = strtolower(trim($value));
+        if (preg_match('/^[0-9a-f]{32}$/', $value) !== 1) {
+            return '';
+        }
+
+        return $value;
+    }
+
+    /**
+     * Short-link slug: lowercase [a-z0-9_-], 1 to 64 characters, else ''.
+     */
+    private static function sanitizeGoSlug(mixed $value): string
+    {
+        if (!is_string($value)) {
+            return '';
+        }
+
+        $value = self::lowerUtf8(trim(strip_tags(self::stripControlChars($value))));
+        $limit = self::MAX_GO_SLUG_LENGTH;
+        if (preg_match('/^[a-z0-9_-]{1,' . $limit . '}$/', $value) !== 1) {
+            return '';
+        }
+
+        return $value;
+    }
+
+    /**
+     * HMAC key: AP_LOGGED_IN_SALT, else AUTH_KEY, else a secret stored once.
+     */
+    private static function siteSecret(): string
+    {
+        if (defined('AP_LOGGED_IN_SALT')) {
+            $salt = (string) AP_LOGGED_IN_SALT;
+            if ($salt !== '') {
+                return $salt;
+            }
+        }
+        if (defined('AUTH_KEY')) {
+            $key = (string) AUTH_KEY;
+            if ($key !== '') {
+                return $key;
+            }
+        }
+        if (self::$hashSecretMemo !== '') {
+            return self::$hashSecretMemo;
+        }
+
+        $db = self::resolveDb(null);
+        if ($db !== null && class_exists('AP_Options', false)) {
+            $existing = AP_Options::get(self::OPTION_HASH_SECRET, '', $db);
+            if (is_string($existing) && $existing !== '') {
+                self::$hashSecretMemo = $existing;
+
+                return self::$hashSecretMemo;
+            }
+        }
+
+        try {
+            $generated = bin2hex(random_bytes(32));
+        } catch (Throwable) {
+            $generated = hash('sha256', 'ap_analytics|' . uniqid('', true));
+        }
+
+        if ($db !== null && class_exists('AP_Options', false)) {
+            AP_Options::update(self::OPTION_HASH_SECRET, $generated, $db, 'no');
+        }
+        self::$hashSecretMemo = $generated;
+
+        return $generated;
+    }
+
+    /**
+     * Host of the site home URL, or '' when it cannot be resolved.
+     */
+    private static function requestSiteHost(?AP_DB $db): string
+    {
+        if (!function_exists('ap_home_url')) {
+            return '';
+        }
+
+        try {
+            $home = (string) ap_home_url('', $db);
+        } catch (Throwable) {
+            return '';
+        }
+
+        if ($home !== '' && !is_string(parse_url($home, PHP_URL_HOST)) && !str_contains($home, '://')) {
+            $home = 'http://' . ltrim($home, '/');
+        }
+        $host = parse_url($home, PHP_URL_HOST);
+
+        return is_string($host) ? $host : '';
+    }
+
+    /**
+     * Query string of the current request, without the leading '?'.
+     */
+    private static function currentRequestQuery(): string
+    {
+        $uri = $_SERVER['REQUEST_URI'] ?? '';
+        if (!is_string($uri) || $uri === '') {
+            return '';
+        }
+
+        $query = parse_url($uri, PHP_URL_QUERY);
+        if (is_string($query)) {
+            return $query;
+        }
+
+        $pos = strpos($uri, '?');
+        if ($pos === false) {
+            return '';
+        }
+        $query = substr($uri, $pos + 1);
+        $hash = strpos($query, '#');
+        if ($hash !== false) {
+            $query = substr($query, 0, $hash);
+        }
+
+        return $query;
+    }
+
+    /**
+     * Client IP for the in-memory visitor hash. Never written to the hit row.
+     */
+    private static function currentClientIp(): string
+    {
+        if (function_exists('ap_client_ip')) {
+            try {
+                return (string) ap_client_ip();
+            } catch (Throwable) {
+                return '';
+            }
+        }
+
+        $ip = $_SERVER['REMOTE_ADDR'] ?? '';
+
+        return is_string($ip) ? trim($ip) : '';
+    }
+
+    /**
+     * Local calendar day (Y-m-d) of a hit timestamp.
+     */
+    private static function dayFromHitTime(string $hitTime): string
+    {
+        if (preg_match('/^(\d{4}-\d{2}-\d{2})/', $hitTime, $match) === 1) {
+            return $match[1];
+        }
+
+        return substr(self::nowLocal(), 0, 10);
     }
 
     // -------------------------------------------------------------------------

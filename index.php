@@ -32,6 +32,10 @@ if (class_exists('AP_Security_Guard', false)) {
 $apRewriteVars = [];
 if (function_exists('ap_parse_request') && class_exists('AP_Rewrite', false)) {
     $apRewriteVars = ap_parse_request();
+    // Short links /go/<slug> log and redirect before REST, feeds, and the theme.
+    if (class_exists('AP_Analytics_Links', false)) {
+        AP_Analytics_Links::maybeHandleRequest();
+    }
     // REST API short-circuits before feeds / theme.
     if (
         class_exists('AP_Rest', false)

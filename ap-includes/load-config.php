@@ -130,6 +130,8 @@ function ap_core_base_tables(): array
         // Local privacy-respecting analytics (migration 0010).
         'analytics_hits',
         'analytics_daily',
+        // Short links /go/<slug> (migration 0015). $db->analytics_links.
+        'analytics_links',
     ];
 }
 

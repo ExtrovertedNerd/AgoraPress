@@ -67,8 +67,8 @@ final class ActivityLogMigrationTest extends TestCase
         $this->assertStringContainsString('ip', $src);
         $this->assertStringContainsString('IF NOT EXISTS', $src);
         $this->assertStringNotContainsString('user_pass', $src);
-        $this->assertSame(14, (int) AP_DB_VERSION);
-        $this->assertSame(14, AP_Migrator::codeTargetVersion());
+        $this->assertSame(15, (int) AP_DB_VERSION);
+        $this->assertSame(15, AP_Migrator::codeTargetVersion());
     }
 
     public function testBaseTablesIncludeActivityLogOnCoreNotForums(): void
@@ -88,10 +88,11 @@ final class ActivityLogMigrationTest extends TestCase
         $this->assertTrue($this->migrator->needsMigration());
 
         $applied14 = $this->migrator->migrate();
-        $this->assertCount(1, $applied14);
+        $this->assertCount(2, $applied14);
         $this->assertSame(14, $applied14[0]['version']);
         $this->assertStringContainsString('activity', strtolower($applied14[0]['description']));
-        $this->assertSame(14, $this->migrator->getCurrentVersion());
+        $this->assertSame(15, $applied14[1]['version']);
+        $this->assertSame(15, $this->migrator->getCurrentVersion());
         $this->assertSame((int) AP_DB_VERSION, $this->migrator->getCurrentVersion());
         $this->assertFalse($this->migrator->needsMigration());
         $this->assertSame([], $this->migrator->migrate());

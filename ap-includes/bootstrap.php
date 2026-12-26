@@ -440,6 +440,8 @@ function ap_bootstrap(): void
     require_once AP_ABSPATH . 'ap-includes/class-ap-privacy.php';
     // Local privacy-respecting site analytics (config + server-side recorder; opt-in, default off).
     require_once AP_ABSPATH . 'ap-includes/class-ap-analytics.php';
+    // Short links /go/<slug> (analytics_links CRUD + redirect before the theme).
+    require_once AP_ABSPATH . 'ap-includes/class-ap-analytics-links.php';
     // Installer/runtime requirements checker (also used by Site Health).
     require_once AP_ABSPATH . 'ap-includes/class-ap-requirements.php';
     // Site Health status checks + system information (Tools → Site Health).

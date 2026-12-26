@@ -35,7 +35,10 @@ define('AP_VERSION', '0.4.5-beta');
  * Version 14: activity log ({prefix}activity_log). An administrator changing
  * another user's password or email is recorded as actor id, target id, field
  * name, UTC time, and IP. The password is not stored.
+ * Version 15: analytics attribution. analytics_hits gains utm_source,
+ * utm_medium, utm_campaign, utm_content, utm_term, referrer_host, visitor_hash
+ * and go_slug. {prefix}analytics_links stores /go/<slug> short links.
  * {@see AP_Migrator} tracks applied versions in schema_migrations. Installer /
  * update path apply pending migrations until the database matches this target.
  */
-define('AP_DB_VERSION', '14');
+define('AP_DB_VERSION', '15');
