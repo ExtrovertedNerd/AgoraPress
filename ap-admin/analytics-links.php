@@ -382,7 +382,7 @@ if (!class_exists('AP_Admin_Analytics_Links', false)) {
                 . self::escHtml($heading) . '</h2>';
             $html .= '<div class="ap-metabox-body">';
             $html .= '<form method="post" action="" class="ap-form ap-analytics-link-form">';
-            $html .= self::nonceField(self::NONCE_SAVE, $userId);
+            $html .= ap_nonce_field(self::NONCE_SAVE, '_ap_nonce', false, $userId > 0 ? $userId : null);
             $html .= '<input type="hidden" name="' . self::escAttr(self::ACTION_FIELD) . '" value="save">';
             if ($editing) {
                 $html .= '<input type="hidden" name="ap_link_editing" value="1">';
@@ -473,7 +473,7 @@ if (!class_exists('AP_Admin_Analytics_Links', false)) {
             $label = $active ? 'Deactivate' : 'Activate';
 
             $html = '<form method="post" action="" class="ap-analytics-link-flag-form">';
-            $html .= self::nonceField($nonce, $userId);
+            $html .= ap_nonce_field($nonce, '_ap_nonce', false, $userId > 0 ? $userId : null);
             $html .= '<input type="hidden" name="' . self::escAttr(self::ACTION_FIELD) . '" value="'
                 . self::escAttr($action) . '">';
             $html .= '<input type="hidden" name="slug" value="' . self::escAttr($slug) . '">';
@@ -486,7 +486,12 @@ if (!class_exists('AP_Admin_Analytics_Links', false)) {
         private static function renderDeleteForm(string $slug, int $userId): string
         {
             $html = '<form method="post" action="" class="ap-analytics-link-delete-form">';
-            $html .= self::nonceField(self::NONCE_DELETE . ':' . $slug, $userId);
+            $html .= ap_nonce_field(
+                self::NONCE_DELETE . ':' . $slug,
+                '_ap_nonce',
+                false,
+                $userId > 0 ? $userId : null
+            );
             $html .= '<input type="hidden" name="' . self::escAttr(self::ACTION_FIELD) . '" value="delete">';
             $html .= '<input type="hidden" name="slug" value="' . self::escAttr($slug) . '">';
             $html .= '<button type="submit" class="button">Delete</button>';
@@ -626,15 +631,6 @@ if (!class_exists('AP_Admin_Analytics_Links', false)) {
             }
 
             return false;
-        }
-
-        private static function nonceField(string $action, int $userId): string
-        {
-            if (!function_exists('ap_nonce_field')) {
-                return '';
-            }
-
-            return ap_nonce_field($action, '_ap_nonce', false, $userId > 0 ? $userId : null);
         }
 
         private static function analyticsUrl(): string
