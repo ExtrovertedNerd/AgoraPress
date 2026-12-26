@@ -15,6 +15,7 @@ use AP_Analytics_Links;
 use AP_DB;
 use AP_Migrator;
 use AP_Options;
+use AP_Rewrite;
 use AP_Roles;
 use AP_Session;
 use AP_User;
@@ -251,6 +252,10 @@ final class AnalyticsShortLinksTest extends TestCase
         $this->enableAnalytics();
         AP_Options::update('home', 'https://www.example.com/blog', $this->db);
         AP_Options::flushCache();
+        // AP_Rewrite keeps a process-wide copy of `home`. Drop it after this write.
+        if (class_exists('AP_Rewrite', false)) {
+            AP_Rewrite::resetCache();
+        }
 
         $saved = AP_Analytics_Links::saveLink([
             'slug' => 'classifieds',

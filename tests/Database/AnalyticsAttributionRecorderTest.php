@@ -14,6 +14,7 @@ use AP_Analytics;
 use AP_DB;
 use AP_Migrator;
 use AP_Options;
+use AP_Rewrite;
 use PDO;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
@@ -195,6 +196,10 @@ final class AnalyticsAttributionRecorderTest extends TestCase
 
         AP_Options::update('home', 'https://www.example.com', $this->db);
         AP_Options::flushCache();
+        // Earlier cases in this process may have cached `home` on AP_Rewrite.
+        if (class_exists('AP_Rewrite', false)) {
+            AP_Rewrite::resetCache();
+        }
         $this->enableAnalytics();
 
         $this->seedPublicGet('/offer', [
