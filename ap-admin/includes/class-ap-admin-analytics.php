@@ -31,6 +31,12 @@ class AP_Admin_Analytics
     /** Allowed day-window choices for the daily table / top lists. */
     public const ALLOWED_DAYS = [7, 14, 30, 90];
 
+    /** Report range presets. `all` starts at {@see RANGE_ALL_SINCE}. */
+    public const ALLOWED_RANGES = ['today', '7d', '14d', '30d', '90d', 'all'];
+
+    /** Inclusive start of the `all` range (SPEC D9). */
+    public const RANGE_ALL_SINCE = '1970-01-01 00:00:00';
+
     /** Default row limit for top paths and top referrers. */
     public const DEFAULT_TOP_LIMIT = 10;
 
@@ -198,12 +204,102 @@ class AP_Admin_Analytics
     }
 
     /**
+     * Resolve the report window from `from`/`to`, `range`, or `days`.
+     *
+     * Valid `from` and `to` (YYYY-MM-DD, inclusive) override `range`.
+     * `range` is today, 7d, 14d, 30d, 90d, or all (`all` starts 1970-01-01).
+     * `days` (7|14|30|90) still maps to 7d, 14d, 30d, 90d.
+     * Invalid values fall back to the 30-day default. `until` is the start
+     * of the day after the inclusive end, matching the hit queries.
+     *
+     * @param array<string, mixed> $args
+     *
+     * @return array{since: string, until: string, days: int, range_key: string}
+     */
+    public static function resolveRange(array $args, ?int $now = null): array
+    {
+        if ($now === null || $now <= 0) {
+            $now = isset($args['now']) ? (int) $args['now'] : time();
+        }
+        if ($now <= 0) {
+            $now = time();
+        }
+        $until = date('Y-m-d 00:00:00', $now + 86400);
+
+        $from = self::normalizeDay($args['from'] ?? null);
+        $to = self::normalizeDay($args['to'] ?? null);
+        if ($from !== null && $to !== null && $from <= $to) {
+            $next = strtotime($to . ' +1 day');
+            if ($next !== false) {
+                $until = date('Y-m-d 00:00:00', $next);
+            }
+
+            return [
+                'since' => $from . ' 00:00:00',
+                'until' => $until,
+                'days' => self::inclusiveDayCount($from, $to),
+                'range_key' => 'custom',
+            ];
+        }
+
+        $range = '';
+        if (isset($args['range']) && is_scalar($args['range'])) {
+            $range = strtolower(trim((string) $args['range']));
+        }
+        if (!in_array($range, self::ALLOWED_RANGES, true)) {
+            $range = '';
+        }
+        if ($range === '' && array_key_exists('days', $args)) {
+            $range = self::sanitizeDays($args['days']) . 'd';
+        }
+        if ($range === '') {
+            $range = self::DEFAULT_DAYS . 'd';
+        }
+
+        if ($range === 'all') {
+            return [
+                'since' => self::RANGE_ALL_SINCE,
+                'until' => $until,
+                'days' => self::DEFAULT_DAYS,
+                'range_key' => 'all',
+            ];
+        }
+        if ($range === 'today') {
+            return [
+                'since' => date('Y-m-d 00:00:00', $now),
+                'until' => $until,
+                'days' => 1,
+                'range_key' => 'today',
+            ];
+        }
+
+        $days = match ($range) {
+            '7d' => 7,
+            '14d' => 14,
+            '30d' => 30,
+            '90d' => 90,
+            default => self::DEFAULT_DAYS,
+        };
+
+        return [
+            'since' => date('Y-m-d 00:00:00', $now - (($days - 1) * 86400)),
+            'until' => $until,
+            'days' => $days,
+            'range_key' => $days . 'd',
+        ];
+    }
+
+    /**
      * Build the full report payload for the ACP Analytics screen.
      *
      * @param array<string, mixed> $args {
-     *     @type int $days Window for top paths, referrers, daily table (7|14|30|90).
-     *     @type int $limit Max rows for top lists (default 10).
-     *     @type int $now   Unix timestamp for relative ranges (tests).
+     *     @type int|string $days          Window 7|14|30|90 (default 30). Used when range and from/to are absent.
+     *     @type string     $range         today|7d|14d|30d|90d|all. Overrides `days` when valid.
+     *     @type string     $from          Inclusive start YYYY-MM-DD. With `to`, overrides `range`.
+     *     @type string     $to            Inclusive end YYYY-MM-DD.
+     *     @type int        $limit         Max rows for top lists (default 10).
+     *     @type int        $now           Unix timestamp for relative ranges (tests).
+     *     @type bool       $exclude_noise Forwarded to report queries when set.
      * }
      *
      * @return array{
@@ -215,12 +311,22 @@ class AP_Admin_Analytics
      *     top_referrers: list<array{referrer: string, hits: int}>,
      *     daily: list<array{day: string, hits: int}>,
      *     has_hits: bool,
-     *     range: array{since: string, until: string}
+     *     range: array{since: string, until: string},
+     *     range_key: string,
+     *     breakdowns: array{
+     *         sources: list<array{value: string, hits: int, uniques: int}>,
+     *         mediums: list<array{value: string, hits: int, uniques: int}>,
+     *         campaigns: list<array{value: string, hits: int, uniques: int}>,
+     *         contents: list<array{value: string, hits: int, uniques: int}>
+     *     },
+     *     source_landing: list<array{source: string, path: string, hits: int, uniques: int}>,
+     *     short_links: list<array{slug: string, hits: int, uniques: int}>,
+     *     top_referrer_hosts: list<array{referrer_host: string, hits: int, uniques: int}>,
+     *     totals: array{hits: int, uniques: int}
      * }
      */
     public static function getReport(?AP_DB $db = null, array $args = []): array
     {
-        $days = self::sanitizeDays($args['days'] ?? self::DEFAULT_DAYS);
         $limit = 10;
         if (isset($args['limit']) && is_numeric($args['limit'])) {
             $limit = max(1, min(100, (int) $args['limit']));
@@ -229,6 +335,8 @@ class AP_Admin_Analytics
         if ($now <= 0) {
             $now = time();
         }
+        $resolved = self::resolveRange($args, $now);
+        $days = $resolved['days'];
 
         $enabled = false;
         $retention = 90;
@@ -241,26 +349,60 @@ class AP_Admin_Analytics
         $topPaths = [];
         $topReferrers = [];
         $daily = [];
+        $breakdowns = [
+            'sources' => [],
+            'mediums' => [],
+            'campaigns' => [],
+            'contents' => [],
+        ];
+        $sourceLanding = [];
+        $shortLinks = [];
+        $topReferrerHosts = [];
+        $totals = ['hits' => 0, 'uniques' => 0];
 
-        $since = date('Y-m-d 00:00:00', $now - (($days - 1) * 86400));
-        $until = date('Y-m-d 00:00:00', $now + 86400);
+        $since = $resolved['since'];
+        $until = $resolved['until'];
+        $noise = [];
+        if (array_key_exists('exclude_noise', $args)) {
+            $noise['exclude_noise'] = $args['exclude_noise'];
+        }
+        $fillGaps = true;
+        $sinceTs = strtotime($since);
+        $untilTs = strtotime($until);
+        if ($sinceTs !== false && $untilTs !== false && $untilTs > $sinceTs) {
+            $spanDays = (int) (($untilTs - $sinceTs) / 86400);
+            if ($spanDays > 366) {
+                $fillGaps = false;
+            }
+        }
 
         if (class_exists('AP_Analytics', false)) {
-            $summary = AP_Analytics::getSummary($db, $now);
-            $rangeArgs = [
+            $summary = AP_Analytics::getSummary($db, $now, $noise);
+            $rangeArgs = array_merge([
                 'since' => $since,
                 'until' => $until,
                 'exclude_admin' => true,
                 'limit' => $limit,
-            ];
+            ], $noise);
             $topPaths = AP_Analytics::getTopPaths($db, $rangeArgs);
             $topReferrers = AP_Analytics::getTopReferrers($db, $rangeArgs);
-            $daily = AP_Analytics::getDailyTotals($db, [
-                'days' => $days,
+            $daily = AP_Analytics::getDailyTotals($db, array_merge([
+                'since' => $since,
+                'until' => $until,
                 'now' => $now,
                 'exclude_admin' => true,
-                'fill_gaps' => true,
-            ]);
+                'fill_gaps' => $fillGaps,
+            ], $noise));
+            $breakdowns = [
+                'sources' => AP_Analytics::getBreakdown('utm_source', $db, $rangeArgs),
+                'mediums' => AP_Analytics::getBreakdown('utm_medium', $db, $rangeArgs),
+                'campaigns' => AP_Analytics::getBreakdown('utm_campaign', $db, $rangeArgs),
+                'contents' => AP_Analytics::getBreakdown('utm_content', $db, $rangeArgs),
+            ];
+            $sourceLanding = AP_Analytics::getSourceLandingPairs($db, $rangeArgs);
+            $shortLinks = AP_Analytics::getShortLinkLeaderboard($db, $rangeArgs);
+            $topReferrerHosts = AP_Analytics::getTopReferrerHosts($db, $rangeArgs);
+            $totals = AP_Analytics::getTotals($db, $rangeArgs);
         } elseif (function_exists('ap_analytics_summary')) {
             $summary = ap_analytics_summary($db, $now);
         }
@@ -293,6 +435,12 @@ class AP_Admin_Analytics
                 'since' => $since,
                 'until' => $until,
             ],
+            'range_key' => $resolved['range_key'],
+            'breakdowns' => $breakdowns,
+            'source_landing' => $sourceLanding,
+            'short_links' => $shortLinks,
+            'top_referrer_hosts' => $topReferrerHosts,
+            'totals' => $totals,
         ];
     }
 
@@ -485,5 +633,50 @@ class AP_Admin_Analytics
         $html .= '</div>';
 
         return $html;
+    }
+
+    /**
+     * Accept a real YYYY-MM-DD day, or null when the value is not one.
+     */
+    private static function normalizeDay(mixed $value): ?string
+    {
+        if (!is_string($value)) {
+            return null;
+        }
+        $value = trim($value);
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) !== 1) {
+            return null;
+        }
+        $ts = strtotime($value . ' 00:00:00');
+        if ($ts === false || date('Y-m-d', $ts) !== $value) {
+            return null;
+        }
+
+        return $value;
+    }
+
+    /**
+     * Inclusive calendar-day count from $from through $to (both YYYY-MM-DD).
+     */
+    private static function inclusiveDayCount(string $from, string $to): int
+    {
+        $cursor = strtotime($from . ' 00:00:00');
+        $end = strtotime($to . ' 00:00:00');
+        if ($cursor === false || $end === false || $end < $cursor) {
+            return 1;
+        }
+        $span = 1;
+        $guard = 0;
+        while ($cursor < $end && $guard < 3660) {
+            $next = strtotime('+1 day', $cursor);
+            if ($next === false || $next <= $cursor) {
+                break;
+            }
+            $cursor = $next;
+            $span++;
+            $guard++;
+        }
+
+        return $span;
     }
 }

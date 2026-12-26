@@ -64,8 +64,19 @@
  *
  * Read-only queries over `analytics_hits` (and optional daily rollup writes):
  * {@see countHits()}, {@see getSummary()}, {@see getTopPaths()},
- * {@see getTopReferrers()}, {@see getDailyTotals()}, {@see rollupDaily()}.
+ * {@see getTopReferrers()}, {@see getDailyTotals()}, {@see rollupDaily()},
+ * {@see getBreakdown()}, {@see getSourceLandingPairs()},
+ * {@see getShortLinkLeaderboard()}, {@see getTopReferrerHosts()},
+ * {@see getTotals()}.
  * ACP screen: Tools → Analytics (`ap-admin/analytics.php`, `manage_options`).
+ *
+ * Report reads omit HTTP 404s, scanner probe paths, and `ua_class` bot rows
+ * by default (`exclude_noise`, filter `ap_analytics_exclude_noise`).
+ * {@see countHits()} still counts them unless `exclude_noise` is true.
+ * {@see rollupDaily()} keeps them.
+ *
+ * Breakdowns return hits plus uniques. Uniques are distinct non-empty
+ * `visitor_hash` values. A legacy row whose hash is '' still counts as a hit.
  *
  * @package AgoraPress
  */
@@ -127,6 +138,25 @@ class AP_Analytics
         'utm_content',
         'utm_term',
     ];
+
+    /**
+     * Columns {@see getBreakdown()} will group. `utm_term` is stored on the
+     * hit but is not a report dimension (SPEC D10).
+     *
+     * @var list<string>
+     */
+    private const BREAKDOWN_COLUMNS = [
+        'utm_source',
+        'utm_medium',
+        'utm_campaign',
+        'utm_content',
+    ];
+
+    /** Source label when a hit has no UTM source, short-link slug, or referrer host. */
+    private const SOURCE_DIRECT = '(direct)';
+
+    /** Prefix for a short-link slug used as a source label (`go/<slug>`). */
+    private const SOURCE_GO_PREFIX = 'go/';
 
     /** Stored length of {@see visitorHash()}. */
     private const VISITOR_HASH_LENGTH = 32;
@@ -1308,6 +1338,8 @@ class AP_Analytics
      * - `status_code` — HTTP status
      * - `ua_class` — browser|bot|other
      * - `exclude_admin` — when true (default), omit is_admin=1 rows
+     * - `exclude_noise` — when true, omit HTTP 404s, scanner probe paths, and
+     *   `ua_class` bot rows. Omitted (the default) still counts those rows.
      * - `now` — unix timestamp used only when computing relative ranges elsewhere
      *
      * @param array<string, mixed> $args
@@ -1336,10 +1368,14 @@ class AP_Analytics
      *
      * Counts non-admin hits for today, last 7 calendar days (including today),
      * and last 30 calendar days (including today). Bounds are local server time.
+     * Noise (HTTP 404, scanner probes, bots) is omitted unless `exclude_noise`
+     * is false or filter `ap_analytics_exclude_noise` returns false.
+     *
+     * @param array<string, mixed> $args `exclude_noise` (default: the filter, true).
      *
      * @return array{today: int, last_7_days: int, last_30_days: int}
      */
-    public static function getSummary(?AP_DB $db = null, ?int $now = null): array
+    public static function getSummary(?AP_DB $db = null, ?int $now = null, array $args = []): array
     {
         $db = self::resolveDb($db);
         $empty = ['today' => 0, 'last_7_days' => 0, 'last_30_days' => 0];
@@ -1352,22 +1388,26 @@ class AP_Analytics
         $tomorrowStart = date('Y-m-d 00:00:00', $now + 86400);
         $day7Start = date('Y-m-d 00:00:00', $now - (6 * 86400));
         $day30Start = date('Y-m-d 00:00:00', $now - (29 * 86400));
+        $excludeNoise = self::prepareReportNoiseArg($args)['exclude_noise'];
 
         return [
             'today' => self::countHits($db, [
                 'since' => $todayStart,
                 'until' => $tomorrowStart,
                 'exclude_admin' => true,
+                'exclude_noise' => $excludeNoise,
             ]),
             'last_7_days' => self::countHits($db, [
                 'since' => $day7Start,
                 'until' => $tomorrowStart,
                 'exclude_admin' => true,
+                'exclude_noise' => $excludeNoise,
             ]),
             'last_30_days' => self::countHits($db, [
                 'since' => $day30Start,
                 'until' => $tomorrowStart,
                 'exclude_admin' => true,
+                'exclude_noise' => $excludeNoise,
             ]),
         ];
     }
@@ -1375,7 +1415,8 @@ class AP_Analytics
     /**
      * Top paths by hit count (for ACP "top pages" table).
      *
-     * Args: since, until, day, limit (default 10, max 100), exclude_admin (default true).
+     * Args: since, until, day, limit (default 10, max 100), exclude_admin (default true),
+     * exclude_noise (default true via filter `ap_analytics_exclude_noise`).
      *
      * @param array<string, mixed> $args
      *
@@ -1388,7 +1429,7 @@ class AP_Analytics
             return [];
         }
 
-        $args = self::normalizeReportArgs($args);
+        $args = self::prepareReportNoiseArg(self::normalizeReportArgs($args));
         $limit = self::clampLimit($args['limit'] ?? 10, 10, 100);
 
         $table = $db->quoteIdentifier($db->table('analytics_hits'));
@@ -1424,7 +1465,8 @@ class AP_Analytics
     /**
      * Top non-empty referrers by hit count.
      *
-     * Args: since, until, day, limit (default 10, max 100), exclude_admin (default true).
+     * Args: since, until, day, limit (default 10, max 100), exclude_admin (default true),
+     * exclude_noise (default true via filter `ap_analytics_exclude_noise`).
      *
      * @param array<string, mixed> $args
      *
@@ -1437,7 +1479,7 @@ class AP_Analytics
             return [];
         }
 
-        $args = self::normalizeReportArgs($args);
+        $args = self::prepareReportNoiseArg(self::normalizeReportArgs($args));
         $limit = self::clampLimit($args['limit'] ?? 10, 10, 100);
 
         $table = $db->quoteIdentifier($db->table('analytics_hits'));
@@ -1476,12 +1518,230 @@ class AP_Analytics
     }
 
     /**
+     * Hits and uniques grouped by one UTM column.
+     *
+     * `$column` must be `utm_source`, `utm_medium`, `utm_campaign`, or
+     * `utm_content`. Any other name returns an empty list and is never
+     * interpolated into SQL. Empty values are omitted.
+     *
+     * Args: since, until, day, limit (default 10, max 100), exclude_admin
+     * (default true), exclude_noise (default true via filter
+     * `ap_analytics_exclude_noise`).
+     *
+     * @param array<string, mixed> $args
+     *
+     * @return list<array{value: string, hits: int, uniques: int}>
+     */
+    public static function getBreakdown(string $column, ?AP_DB $db = null, array $args = []): array
+    {
+        $column = strtolower(trim($column));
+        if (!in_array($column, self::BREAKDOWN_COLUMNS, true)) {
+            return [];
+        }
+
+        $db = self::resolveDb($db);
+        if ($db === null) {
+            return [];
+        }
+
+        $quoted = $db->quoteIdentifier($column);
+        $rows = self::fetchGroupedHits(
+            $db,
+            $args,
+            $quoted . ' AS value, ' . self::sqlHitsAndUniques($db),
+            $quoted,
+            'hits DESC, ' . $quoted . ' ASC',
+            $quoted . " <> ''"
+        );
+
+        $out = [];
+        foreach ($rows as $row) {
+            $out[] = [
+                'value' => (string) ($row->value ?? ''),
+                'hits' => max(0, (int) ($row->hits ?? 0)),
+                'uniques' => max(0, (int) ($row->uniques ?? 0)),
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Source × landing-path pairs.
+     *
+     * Source is `utm_source` when set, otherwise `go/<go_slug>`, otherwise
+     * `referrer_host`, otherwise `(direct)`.
+     *
+     * Args match {@see getBreakdown()}.
+     *
+     * @param array<string, mixed> $args
+     *
+     * @return list<array{source: string, path: string, hits: int, uniques: int}>
+     */
+    public static function getSourceLandingPairs(?AP_DB $db = null, array $args = []): array
+    {
+        $db = self::resolveDb($db);
+        if ($db === null) {
+            return [];
+        }
+
+        $label = self::sqlSourceLabel($db);
+        $path = $db->quoteIdentifier('path');
+        $rows = self::fetchGroupedHits(
+            $db,
+            $args,
+            $label . ' AS source, ' . $path . ' AS path, ' . self::sqlHitsAndUniques($db),
+            $label . ', ' . $path,
+            'hits DESC, source ASC, ' . $path . ' ASC'
+        );
+
+        $out = [];
+        foreach ($rows as $row) {
+            $out[] = [
+                'source' => (string) ($row->source ?? ''),
+                'path' => (string) ($row->path ?? ''),
+                'hits' => max(0, (int) ($row->hits ?? 0)),
+                'uniques' => max(0, (int) ($row->uniques ?? 0)),
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Short-link leaderboard: rows with a non-empty `go_slug`, grouped by slug.
+     *
+     * Args match {@see getBreakdown()}.
+     *
+     * @param array<string, mixed> $args
+     *
+     * @return list<array{slug: string, hits: int, uniques: int}>
+     */
+    public static function getShortLinkLeaderboard(?AP_DB $db = null, array $args = []): array
+    {
+        $db = self::resolveDb($db);
+        if ($db === null) {
+            return [];
+        }
+
+        $slug = $db->quoteIdentifier('go_slug');
+        $rows = self::fetchGroupedHits(
+            $db,
+            $args,
+            $slug . ' AS slug, ' . self::sqlHitsAndUniques($db),
+            $slug,
+            'hits DESC, ' . $slug . ' ASC',
+            $slug . " <> ''"
+        );
+
+        $out = [];
+        foreach ($rows as $row) {
+            $out[] = [
+                'slug' => (string) ($row->slug ?? ''),
+                'hits' => max(0, (int) ($row->hits ?? 0)),
+                'uniques' => max(0, (int) ($row->uniques ?? 0)),
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Referrer hosts for untagged visits.
+     *
+     * A visit is untagged when all five UTM columns and `go_slug` are empty
+     * and `referrer_host` is not. Tagged hits and direct hits are omitted.
+     *
+     * Args match {@see getBreakdown()}.
+     *
+     * @param array<string, mixed> $args
+     *
+     * @return list<array{referrer_host: string, hits: int, uniques: int}>
+     */
+    public static function getTopReferrerHosts(?AP_DB $db = null, array $args = []): array
+    {
+        $db = self::resolveDb($db);
+        if ($db === null) {
+            return [];
+        }
+
+        $host = $db->quoteIdentifier('referrer_host');
+        $rows = self::fetchGroupedHits(
+            $db,
+            $args,
+            $host . ' AS referrer_host, ' . self::sqlHitsAndUniques($db),
+            $host,
+            'hits DESC, ' . $host . ' ASC',
+            self::sqlUntaggedReferrer($db)
+        );
+
+        $out = [];
+        foreach ($rows as $row) {
+            $out[] = [
+                'referrer_host' => (string) ($row->referrer_host ?? ''),
+                'hits' => max(0, (int) ($row->hits ?? 0)),
+                'uniques' => max(0, (int) ($row->uniques ?? 0)),
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Hits and uniques for a report window.
+     *
+     * Uniques are distinct non-empty `visitor_hash` values. Legacy rows
+     * count toward hits only. `limit` is ignored.
+     *
+     * Args: since, until, day, exclude_admin (default true), exclude_noise
+     * (default true via filter `ap_analytics_exclude_noise`).
+     *
+     * @param array<string, mixed> $args
+     *
+     * @return array{hits: int, uniques: int}
+     */
+    public static function getTotals(?AP_DB $db = null, array $args = []): array
+    {
+        $empty = ['hits' => 0, 'uniques' => 0];
+        $db = self::resolveDb($db);
+        if ($db === null) {
+            return $empty;
+        }
+
+        $args = self::prepareReportNoiseArg(self::normalizeReportArgs($args));
+        $table = $db->quoteIdentifier($db->table('analytics_hits'));
+        [$whereSql, $params] = self::buildHitsWhereClause($db, $args);
+        $sql = 'SELECT ' . self::sqlHitsAndUniques($db) . ' FROM ' . $table . $whereSql;
+
+        try {
+            $row = $db->getRow($sql, $params);
+        } catch (Throwable) {
+            return $empty;
+        }
+        if (is_array($row)) {
+            return [
+                'hits' => max(0, (int) ($row['hits'] ?? 0)),
+                'uniques' => max(0, (int) ($row['uniques'] ?? 0)),
+            ];
+        }
+        if (!is_object($row)) {
+            return $empty;
+        }
+
+        return [
+            'hits' => max(0, (int) ($row->hits ?? 0)),
+            'uniques' => max(0, (int) ($row->uniques ?? 0)),
+        ];
+    }
+
+    /**
      * Per-day pageview totals for a crude chart / last-N-days table.
      *
      * Args:
      * - `days` — number of calendar days including today (default 30, max 366)
      * - `since` / `until` — override range (takes precedence over days when both set)
      * - `exclude_admin` — default true
+     * - `exclude_noise` — default true via filter `ap_analytics_exclude_noise`
      * - `now` — unix timestamp for relative "days" window
      * - `fill_gaps` — when true (default), include zero-hit days in range
      *
@@ -1496,7 +1756,7 @@ class AP_Analytics
             return [];
         }
 
-        $args = self::normalizeReportArgs($args);
+        $args = self::prepareReportNoiseArg(self::normalizeReportArgs($args));
         $now = isset($args['now']) ? (int) $args['now'] : time();
         if ($now <= 0) {
             $now = time();
@@ -1586,6 +1846,7 @@ class AP_Analytics
      * Useful for cron or ACP "rebuild rollups". Does not require collection to be enabled.
      *
      * Args: since, until, day, days, now, exclude_admin (default false — rollups keep all hits).
+     * `exclude_noise` is forced false so 404s, probe paths, and bots stay in the rollup.
      *
      * @param array<string, mixed> $args
      *
@@ -1602,6 +1863,8 @@ class AP_Analytics
         if (!array_key_exists('exclude_admin', $args)) {
             $args['exclude_admin'] = false;
         }
+        // Rollups keep noise rows. Do not consult ap_analytics_exclude_noise.
+        $args['exclude_noise'] = false;
 
         $args = self::normalizeReportArgs($args);
         $now = isset($args['now']) ? (int) $args['now'] : time();
@@ -2053,6 +2316,11 @@ class AP_Analytics
         if (!empty($args['exclude_admin'])) {
             $parts[] = $db->quoteIdentifier('is_admin') . ' = 0';
         }
+        if (self::shouldExcludeNoise($args, $db)) {
+            foreach (self::noiseExclusionSql($db) as $fragment) {
+                $parts[] = $fragment;
+            }
+        }
 
         if ($parts === []) {
             return ['', []];
@@ -2086,5 +2354,239 @@ class AP_Analytics
         }
 
         return min($max, $n);
+    }
+
+    /**
+     * Mark a report query so {@see buildHitsWhereClause()} drops noise rows.
+     *
+     * An explicit `exclude_noise` value is kept. When the key is omitted, null
+     * tells the clause to use filter `ap_analytics_exclude_noise` (default true).
+     * {@see countHits()} does not call this, so its default still counts 404s.
+     *
+     * @param array<string, mixed> $args
+     *
+     * @return array<string, mixed>
+     */
+    private static function prepareReportNoiseArg(array $args): array
+    {
+        if (!array_key_exists('exclude_noise', $args)) {
+            $args['exclude_noise'] = null;
+        }
+
+        return $args;
+    }
+
+    /**
+     * Whether this query should omit 404s, scanner probes, and bot rows.
+     *
+     * The key is absent for {@see countHits()} unless the caller passed it,
+     * and that default stays false. Null means "use the filter" (default true).
+     * An explicit flag wins over `ap_analytics_exclude_noise`.
+     *
+     * @param array<string, mixed> $args
+     */
+    private static function shouldExcludeNoise(array $args, ?AP_DB $db): bool
+    {
+        if (!array_key_exists('exclude_noise', $args)) {
+            return false;
+        }
+        if ($args['exclude_noise'] === null) {
+            $exclude = true;
+            if (function_exists('ap_apply_filters')) {
+                $exclude = (bool) ap_apply_filters('ap_analytics_exclude_noise', true, $db);
+            }
+
+            return $exclude;
+        }
+
+        return self::isEnabledFlag($args['exclude_noise']);
+    }
+
+    /**
+     * Interpret a report flag. Strings "0" / "false" / "no" / "off" are false.
+     */
+    private static function isEnabledFlag(mixed $value): bool
+    {
+        if (is_bool($value)) {
+            return $value;
+        }
+        if (is_int($value) || is_float($value)) {
+            return (int) $value !== 0;
+        }
+        if (is_string($value)) {
+            return in_array(strtolower(trim($value)), ['1', 'true', 'yes', 'on'], true);
+        }
+
+        return false;
+    }
+
+    /**
+     * Case-insensitive path prefixes left out of reports (SPEC D8).
+     *
+     * `/.env` also covers paths that start with `/.env.`.
+     *
+     * @return list<string>
+     */
+    private static function noisePathPrefixes(): array
+    {
+        return [
+            '/wp-',
+            '/.env',
+            '/.git/',
+            '/.aws/',
+            '/vendor/phpunit',
+        ];
+    }
+
+    /**
+     * Case-insensitive exact probe paths left out of reports (SPEC D8).
+     *
+     * @return list<string>
+     */
+    private static function noisePathExact(): array
+    {
+        return [
+            '/config.json',
+            '/xmlrpc.php',
+        ];
+    }
+
+    /**
+     * SQL predicates that drop HTTP 404s, scanner probes, and bot rows.
+     *
+     * @return list<string>
+     */
+    private static function noiseExclusionSql(AP_DB $db): array
+    {
+        $statusCol = $db->quoteIdentifier('status_code');
+        $pathExpr = 'LOWER(' . $db->quoteIdentifier('path') . ')';
+        $uaExpr = 'LOWER(' . $db->quoteIdentifier('ua_class') . ')';
+
+        $parts = [$statusCol . ' <> 404'];
+        foreach (self::noisePathPrefixes() as $prefix) {
+            $parts[] = $pathExpr . " NOT LIKE '" . str_replace("'", "''", $prefix) . "%'";
+        }
+        $exact = [];
+        foreach (self::noisePathExact() as $path) {
+            $exact[] = "'" . str_replace("'", "''", $path) . "'";
+        }
+        $parts[] = $pathExpr . ' NOT IN (' . implode(', ', $exact) . ')';
+        $parts[] = $uaExpr . " <> 'bot'";
+
+        return $parts;
+    }
+
+    /**
+     * SELECT fragment: every hit, plus distinct non-empty visitor hashes.
+     *
+     * `NULLIF` turns '' into NULL so COUNT(DISTINCT) ignores legacy rows.
+     * Those rows still increment COUNT(*).
+     */
+    private static function sqlHitsAndUniques(AP_DB $db): string
+    {
+        $hash = $db->quoteIdentifier('visitor_hash');
+
+        return 'COUNT(*) AS hits, COUNT(DISTINCT NULLIF(' . $hash . ", '')) AS uniques";
+    }
+
+    /**
+     * Source label: utm_source, else `go/<slug>`, else referrer_host, else (direct).
+     */
+    private static function sqlSourceLabel(AP_DB $db): string
+    {
+        $source = $db->quoteIdentifier('utm_source');
+        $slug = $db->quoteIdentifier('go_slug');
+        $host = $db->quoteIdentifier('referrer_host');
+        $goLabel = self::sqlConcatPrefix($db, self::SOURCE_GO_PREFIX, $slug);
+
+        return 'CASE'
+            . ' WHEN ' . $source . " <> '' THEN " . $source
+            . ' WHEN ' . $slug . " <> '' THEN " . $goLabel
+            . ' WHEN ' . $host . " <> '' THEN " . $host
+            . " ELSE '" . self::SOURCE_DIRECT . "' END";
+    }
+
+    /**
+     * Prefix a quoted column with a fixed literal (`go/` + slug).
+     *
+     * MySQL treats `||` as OR unless PIPES_AS_CONCAT is on, so it uses CONCAT.
+     */
+    private static function sqlConcatPrefix(AP_DB $db, string $prefix, string $quotedColumn): string
+    {
+        $literal = "'" . str_replace("'", "''", $prefix) . "'";
+        if ($db->getDriver() === 'mysql') {
+            return 'CONCAT(' . $literal . ', ' . $quotedColumn . ')';
+        }
+
+        return $literal . ' || ' . $quotedColumn;
+    }
+
+    /**
+     * Untagged visit that still has an external referrer host (SPEC D10).
+     *
+     * All five UTM columns and go_slug are empty, and referrer_host is not.
+     */
+    private static function sqlUntaggedReferrer(AP_DB $db): string
+    {
+        $parts = [];
+        foreach (self::UTM_KEYS as $key) {
+            $parts[] = $db->quoteIdentifier($key) . " = ''";
+        }
+        $parts[] = $db->quoteIdentifier('go_slug') . " = ''";
+        $parts[] = $db->quoteIdentifier('referrer_host') . " <> ''";
+
+        return implode(' AND ', $parts);
+    }
+
+    /**
+     * Grouped report query. Fragments are internal SQL, never request input.
+     *
+     * `limit` is clamped and inlined as an integer.
+     *
+     * @param array<string, mixed> $args
+     *
+     * @return list<object>
+     */
+    private static function fetchGroupedHits(
+        AP_DB $db,
+        array $args,
+        string $selectList,
+        string $groupBy,
+        string $orderBy,
+        string $extraWhere = ''
+    ): array {
+        $args = self::prepareReportNoiseArg(self::normalizeReportArgs($args));
+        $limit = self::clampLimit($args['limit'] ?? 10, 10, 100);
+        $table = $db->quoteIdentifier($db->table('analytics_hits'));
+        [$whereSql, $params] = self::buildHitsWhereClause($db, $args);
+        if ($extraWhere !== '') {
+            if ($whereSql === '') {
+                $whereSql = ' WHERE ' . $extraWhere;
+            } else {
+                $whereSql .= ' AND ' . $extraWhere;
+            }
+        }
+
+        $sql = 'SELECT ' . $selectList
+            . ' FROM ' . $table
+            . $whereSql
+            . ' GROUP BY ' . $groupBy
+            . ' ORDER BY ' . $orderBy
+            . ' LIMIT ' . $limit;
+
+        try {
+            $rows = $db->getResults($sql, $params);
+        } catch (Throwable) {
+            return [];
+        }
+
+        $out = [];
+        foreach ($rows as $row) {
+            if (is_object($row)) {
+                $out[] = $row;
+            }
+        }
+
+        return $out;
     }
 }
