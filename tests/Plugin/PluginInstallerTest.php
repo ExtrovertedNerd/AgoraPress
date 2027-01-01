@@ -514,4 +514,24 @@ final class PluginInstallerTest extends TestCase
         }
         @rmdir($dir);
     }
+
+    public function testLegacyUploadLimitIs40MiBAndLargerZipIsRefused(): void
+    {
+        $this->assertSame(40 * 1024 * 1024, AP_Plugin_Installer::DEFAULT_MAX_BYTES);
+
+        $zipPath = $this->workDir . '/too-large.zip';
+        $fh = fopen($zipPath, 'wb');
+        $this->assertNotFalse($fh);
+        ftruncate($fh, AP_Plugin_Installer::DEFAULT_MAX_BYTES + 1);
+        fclose($fh);
+        clearstatcache(true, $zipPath);
+        $this->assertSame(41943041, filesize($zipPath));
+
+        $result = AP_Plugin_Installer::installFromZip($zipPath, [
+            'plugins_root' => $this->tempPlugins,
+        ]);
+        $this->assertFalse($result['ok']);
+        $this->assertStringContainsString('exceeds the maximum size', implode(' ', $result['errors']));
+        $this->assertSame([], glob($this->tempPlugins . '/*') ?: []);
+    }
 }

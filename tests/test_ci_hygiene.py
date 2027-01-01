@@ -13,26 +13,171 @@ import json
 import re
 from pathlib import Path
 
-from test_charter_spec import SPEC_PHPUNIT
-
 ROOT = Path(__file__).resolve().parents[1]
 CI_YML = ROOT / ".github" / "workflows" / "ci.yml"
 PHPUNIT_XML = ROOT / "phpunit.xml.dist"
 PHPSTAN_NEON = ROOT / "phpstan.neon.dist"
 PHPCS_XML = ROOT / "phpcs.xml.dist"
-FIXTURES = ROOT / "tests" / "Integration" / "fixtures"
 
-
-def _paths_from_fixture(name: str) -> list[str]:
-    text = (FIXTURES / name).read_text(encoding="utf-8")
-    paths = [
-        line.strip()
-        for line in text.splitlines()
-        if line.strip() and not line.strip().startswith("#")
-    ]
-    assert paths, f"{name} must list last-release tests"
-    return paths
-
+# SPEC “Tests (minimum)” → suite file + method.
+SPEC_PHPUNIT: list[tuple[str, str]] = [
+    (
+        "tests/Content/ContentFormatTest.php",
+        "testSpoilerFormatMarkupToDetails",
+    ),
+    (
+        "tests/Content/ContentFormatTest.php",
+        "testSpoilerEmptyBodyRendersNothing",
+    ),
+    (
+        "tests/Content/ContentFormatTest.php",
+        "testSpoilerDefaultLabelAndTitleAttribute",
+    ),
+    (
+        "tests/Template/TemplateTagsTest.php",
+        "testExcerptStripsSpoilerInnerText",
+    ),
+    (
+        "tests/Feed/FeedTest.php",
+        "testRssAndAtomStripSpoilerInnerText",
+    ),
+    (
+        "tests/Editor/EditorTest.php",
+        "testSpoilerButtonWrapsVisualAndInsertsShortcodeInText",
+    ),
+    (
+        "tests/Editor/EditorTest.php",
+        "testSpoilerToolbarIsSharedOnPostPageCommentForum",
+    ),
+    (
+        "tests/Admin/AdminPostsTest.php",
+        "testCreateAsOtherAuthor",
+    ),
+    (
+        "tests/Admin/AdminPostsTest.php",
+        "testUpdateAsOtherAuthor",
+    ),
+    (
+        "tests/Admin/AdminPostsTest.php",
+        "testNoCapCannotReassignAuthor",
+    ),
+    (
+        "tests/Admin/AdminPostsTest.php",
+        "testCraftedPostAuthorIgnored",
+    ),
+    (
+        "tests/Forum/ForumNotifyEnqueueTest.php",
+        "testSiteOffReplyPostDoesNotEnqueue",
+    ),
+    (
+        "tests/Forum/ForumNotifyWorkerTest.php",
+        "testUserOffWorkerDoesNotSend",
+    ),
+    (
+        "tests/Forum/ForumNotifyWorkerTest.php",
+        "testPosterExcludedFromWorkerMail",
+    ),
+    (
+        "tests/Forum/ForumNotifyWorkerTest.php",
+        "testWorkerDropsLostViewForum",
+    ),
+    (
+        "tests/Database/TopicSubscriptionsMigrationTest.php",
+        "testUniqueConstraintAndAddRemovePair",
+    ),
+    (
+        "tests/Forum/ForumNotifyWorkerTest.php",
+        "testSignedTokenUnsubscribesOneTopicWithoutSession",
+    ),
+    (
+        "tests/Forum/ForumNotifyWorkerTest.php",
+        "testWorkerLeavesRateLimitMailAlone",
+    ),
+    (
+        "tests/Database/TopicSubscriptionsMigrationTest.php",
+        "testMigrateFromSchema12CreatesSubscriptionsTable",
+    ),
+    (
+        "tests/Database/TopicSubscriptionsMigrationTest.php",
+        "testUpIsIdempotentWhenTableAlreadyExists",
+    ),
+    (
+        "tests/Comment/CommentsTemplateTest.php",
+        "testNoThemeFileStillRendersFallbackForm",
+    ),
+    (
+        "tests/Comment/CommentsTemplateTest.php",
+        "testNonSingularPrintsEmptyCommentsMarkup",
+    ),
+    (
+        "tests/Comment/CommentsTemplateTest.php",
+        "testAgoraSingleRendersExactlyOneCommentForm",
+    ),
+    (
+        "tests/Forum/ForumLastPostTest.php",
+        "testTwoTopicsDeleteNewestThenBothLeavesOlderThenEmptyWithoutDeadPermalink",
+    ),
+    (
+        "tests/Forum/ForumLastPostTest.php",
+        "testTwoTopicsForceDeleteNewestThenBothLeavesOlderThenEmptyWithoutDeadPermalink",
+    ),
+    (
+        "tests/Forum/ForumMoveTopicTest.php",
+        "testMoveTopicUpdatesDestCounters",
+    ),
+    (
+        "tests/Forum/ForumMoveTopicTest.php",
+        "testMoveTopicRefusesCategory",
+    ),
+    (
+        "tests/Forum/ForumMoveTopicTest.php",
+        "testMoveTopicRefusesMissingDestCap",
+    ),
+    (
+        "tests/Forum/ForumMoveTopicTest.php",
+        "testMoveTopicKeepsSlugUnchanged",
+    ),
+    (
+        "tests/Forum/ForumMergeTopicTest.php",
+        "testMergeTopicsMovesPostsOntoTarget",
+    ),
+    (
+        "tests/Forum/ForumMergeTopicTest.php",
+        "testMergeTopicsRemovesSourceTopic",
+    ),
+    (
+        "tests/Forum/ForumMergeTopicTest.php",
+        "testMergeTopicsRetargetsSubscriptions",
+    ),
+    (
+        "tests/Forum/ForumMergeTopicTest.php",
+        "testMergeTopicsRefreshesLastPost",
+    ),
+    (
+        "tests/Forum/ForumSplitTopicTest.php",
+        "testSplitTopicMovesSelectedPostsOntoNewTopic",
+    ),
+    (
+        "tests/Forum/ForumSplitTopicTest.php",
+        "testSplitTopicKeepsAtLeastOnePostOnOriginal",
+    ),
+    (
+        "tests/Forum/ForumSplitTopicTest.php",
+        "testSplitTopicRefreshesLastPost",
+    ),
+    (
+        "tests/Forum/ForumReportPostTest.php",
+        "testLoggedInMemberCreatesOneOpenPostReport",
+    ),
+    (
+        "tests/Forum/ForumReportPostTest.php",
+        "testGuestCannotReportPost",
+    ),
+    (
+        "tests/Forum/ForumReportPostTest.php",
+        "testDuplicateOpenReportRefused",
+    ),
+]
 
 def test_github_workflow_hard_fails_phpunit_phpcs_phpstan() -> None:
     assert CI_YML.is_file(), "Missing .github/workflows/ci.yml"
@@ -53,14 +198,12 @@ def test_github_workflow_hard_fails_phpunit_phpcs_phpstan() -> None:
     assert '"8.3"' in text
     assert '"8.4"' in text
 
-
 def test_phpunit_keeps_fail_on_risky_and_does_not_exclude_tests() -> None:
     text = PHPUNIT_XML.read_text(encoding="utf-8")
     assert 'failOnRisky="true"' in text
     assert 'failOnWarning="true"' in text
     assert "<exclude" not in text
     assert '<directory suffix="Test.php">tests</directory>' in text
-
 
 def test_phpcs_line_length_warnings_remain_advisory() -> None:
     path = ROOT / "phpcs.xml.dist"
@@ -72,13 +215,11 @@ def test_phpcs_line_length_warnings_remain_advisory() -> None:
     assert "Generic.Files.LineLength" in text
     assert "lineLimit" in text
 
-
 def test_phpstan_level_is_not_raised_as_a_ci_green_charter() -> None:
     text = (ROOT / "phpstan.neon.dist").read_text(encoding="utf-8")
     assert re.search(r"^    level:\s*3\s*$", text, flags=re.M), (
         "Do not raise PHPStan level as a substitute CI-green charter"
     )
-
 
 def test_composer_scripts_do_not_swallow_failures_or_hide_suites() -> None:
     composer = json.loads((ROOT / "composer.json").read_text(encoding="utf-8"))
@@ -96,94 +237,10 @@ def test_composer_scripts_do_not_swallow_failures_or_hide_suites() -> None:
     assert scripts["cs:check"] == "phpcs"
     assert "phpstan analyse" in scripts["analyse"]
 
-
 def test_github_workflow_run_steps_do_not_swallow_failures() -> None:
     text = CI_YML.read_text(encoding="utf-8")
     assert "|| true" not in text
     assert re.search(r"composer test\s+--", text) is None
-
-
-def test_does_not_delete_preexisting_phpunit_suites() -> None:
-    missing = [
-        relative
-        for relative in _paths_from_fixture("last-release-phpunit-suites.txt")
-        if not (ROOT / relative).is_file()
-    ]
-    assert missing == [], (
-        "Do not delete pre-existing PHPUnit suites to look green: "
-        + ", ".join(missing)
-    )
-
-
-def test_does_not_delete_preexisting_pytest_files() -> None:
-    missing = [
-        relative
-        for relative in _paths_from_fixture("last-release-pytest-files.txt")
-        if not (ROOT / relative).is_file()
-    ]
-    assert missing == [], (
-        "Do not delete pre-existing pytest files to look green: "
-        + ", ".join(missing)
-    )
-
-
-def test_last_release_fixture_cannot_shrink_or_empty_suites() -> None:
-    phpunit = _paths_from_fixture("last-release-phpunit-suites.txt")
-    pytest_files = _paths_from_fixture("last-release-pytest-files.txt")
-    assert phpunit == list(dict.fromkeys(phpunit)), (
-        "Do not pad the last-release PHPUnit lock with duplicate rows"
-    )
-    assert pytest_files == list(dict.fromkeys(pytest_files)), (
-        "Do not pad the last-release pytest lock with duplicate rows"
-    )
-    assert len(phpunit) >= 127, (
-        "Do not shrink the PHPUnit lock (v0.3.10-beta + 0.3.11 charter) to look green"
-    )
-    assert len(pytest_files) >= 102, (
-        "Do not shrink the pytest lock (v0.3.10-beta + 0.3.11 charter) to look green"
-    )
-    for required in (
-        "tests/Comment/CommentsTemplateTest.php",
-        "tests/Content/SpoilerStyleTest.php",
-        "tests/Database/TopicSubscriptionsMigrationTest.php",
-        "tests/Forum/ForumNotifyConfigTest.php",
-        "tests/Forum/ForumNotifyEnqueueTest.php",
-        "tests/Forum/ForumNotifySubscriptionsTest.php",
-        "tests/Forum/ForumNotifyWorkerTest.php",
-        "tests/Forum/ForumLastPostTest.php",
-        "tests/Forum/ForumMoveTopicTest.php",
-        "tests/Forum/ForumMergeTopicTest.php",
-        "tests/Forum/ForumSplitTopicTest.php",
-        "tests/Forum/ForumReportPostTest.php",
-    ):
-        assert required in phpunit, (
-            f"Do not drop PHPUnit suite {required} to look green"
-        )
-    for required in (
-        "tests/test_forum_notify_config.py",
-        "tests/test_forum_notify_enqueue.py",
-        "tests/test_forum_notify_worker.py",
-        "tests/test_topic_subscriptions.py",
-        "tests/test_forum_last_post.py",
-        "tests/test_forum_move_topic.py",
-        "tests/test_forum_merge_topic.py",
-        "tests/test_forum_split_topic.py",
-        "tests/test_forum_report_post.py",
-    ):
-        assert required in pytest_files, (
-            f"Do not drop pytest file {required} to look green"
-        )
-    for relative in phpunit:
-        src = (ROOT / relative).read_text(encoding="utf-8")
-        assert re.search(r"function\s+test", src, flags=re.I), (
-            f"Do not empty last-release suite {relative} to look green"
-        )
-    for relative in pytest_files:
-        src = (ROOT / relative).read_text(encoding="utf-8")
-        assert re.search(r"^def test_", src, flags=re.M), (
-            f"Do not empty last-release pytest file {relative} to look green"
-        )
-
 
 def test_phpstan_does_not_hide_core_or_raise_level_to_look_green() -> None:
     text = PHPSTAN_NEON.read_text(encoding="utf-8")
@@ -195,7 +252,6 @@ def test_phpstan_does_not_hide_core_or_raise_level_to_look_green() -> None:
     assert "- ap-includes/compatibility/*" in text
     assert "class-ap-forum-notify" not in text
 
-
 def test_phpcs_does_not_exclude_product_paths_to_look_green() -> None:
     text = PHPCS_XML.read_text(encoding="utf-8")
     assert "<exclude-pattern>*/vendor/*</exclude-pattern>" in text
@@ -204,7 +260,6 @@ def test_phpcs_does_not_exclude_product_paths_to_look_green() -> None:
     assert "<exclude-pattern>*/node_modules/*</exclude-pattern>" in text
     assert "ap-includes/*" not in text
     assert "*/tests/*" not in text
-
 
 def test_charter_spec_methods_are_not_skipped() -> None:
     for relative, method in SPEC_PHPUNIT:

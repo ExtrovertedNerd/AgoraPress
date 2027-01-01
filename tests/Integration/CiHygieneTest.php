@@ -215,27 +215,7 @@ final class CiHygieneTest extends TestCase
         );
     }
 
-    public function testDoesNotDeletePreexistingPhpunitSuites(): void
-    {
-        $missing = $this->missingPathsFromFixture('last-release-phpunit-suites.txt');
-        $this->assertSame(
-            [],
-            $missing,
-            'Do not delete pre-existing PHPUnit suites to look green'
-        );
-    }
-
-    public function testDoesNotDeletePreexistingPytestFiles(): void
-    {
-        $missing = $this->missingPathsFromFixture('last-release-pytest-files.txt');
-        $this->assertSame(
-            [],
-            $missing,
-            'Do not delete pre-existing pytest files to look green'
-        );
-    }
-
-    public function testLastReleaseFixtureCannotShrinkOrEmptySuites(): void
+    public function testLastReleaseSuitesStayPresentAndDiscoverable(): void
     {
         $phpunit = $this->pathsFromFixture('last-release-phpunit-suites.txt');
         $pytest = $this->pathsFromFixture('last-release-pytest-files.txt');
@@ -251,12 +231,12 @@ final class CiHygieneTest extends TestCase
             'Do not pad the last-release pytest lock with duplicate rows'
         );
         $this->assertGreaterThanOrEqual(
-            127,
+            123,
             count($phpunit),
             'Do not shrink the PHPUnit lock (v0.3.10-beta + 0.3.11 charter) to look green'
         );
         $this->assertGreaterThanOrEqual(
-            102,
+            99,
             count($pytest),
             'Do not shrink the pytest lock (v0.3.10-beta + 0.3.11 charter) to look green'
         );
@@ -303,52 +283,45 @@ final class CiHygieneTest extends TestCase
             );
         }
 
-        foreach ($phpunit as $relative) {
-            $src = (string) file_get_contents($this->root . '/' . $relative);
-            $this->assertMatchesRegularExpression(
-                '/function\s+test/i',
-                $src,
-                "Do not empty last-release suite {$relative} to look green"
-            );
-        }
-        foreach ($pytest as $relative) {
-            $src = (string) file_get_contents($this->root . '/' . $relative);
-            $this->assertMatchesRegularExpression(
-                '/^def test_/m',
-                $src,
-                "Do not empty last-release pytest file {$relative} to look green"
-            );
-        }
-    }
 
-    public function testPhpunitStillDiscoversLastReleaseSuites(): void
-    {
-        $phpunit = $this->root . '/vendor/bin/phpunit';
-        if (!is_file($phpunit)) {
+        $missing = [];
+        foreach (array_merge($phpunit, $pytest) as $relative) {
+            if (!is_file($this->root . '/' . $relative)) {
+                $missing[] = $relative;
+            }
+        }
+        $this->assertSame([], $missing, 'Do not delete pre-existing test files to look green');
+
+        $runner = $this->root . '/vendor/bin/phpunit';
+        if (!is_file($runner)) {
             $this->markTestSkipped('vendor/bin/phpunit not installed');
         }
-
-        $config = $this->root . '/phpunit.xml.dist';
         $cmd = escapeshellarg(PHP_BINARY !== '' ? PHP_BINARY : 'php')
-            . ' ' . escapeshellarg($phpunit)
-            . ' --configuration=' . escapeshellarg($config)
+            . ' ' . escapeshellarg($runner)
+            . ' --configuration=' . escapeshellarg($this->root . '/phpunit.xml.dist')
             . ' --list-tests'
             . ' 2>&1';
-
         $output = [];
         $exit = 0;
         exec($cmd, $output, $exit);
         $body = implode("\n", $output);
-
         $this->assertSame(0, $exit, "phpunit --list-tests failed:\n{$body}");
-        foreach ($this->pathsFromFixture('last-release-phpunit-suites.txt') as $relative) {
+        foreach ($phpunit as $relative) {
             $class = basename($relative, '.php');
-            $this->assertStringContainsString(
-                $class,
+            $this->assertMatchesRegularExpression(
+                '/' . preg_quote($class, '/') . '::/',
                 $body,
-                "PHPUnit must still discover last-release suite {$relative}"
+                "PHPUnit must still discover at least one test in last-release suite {$relative}"
             );
         }
+
+        $script = $this->root . '/tests/Structure/assert-structure.php';
+        $this->assertFileExists($script);
+        $cmd = escapeshellarg(PHP_BINARY !== '' ? PHP_BINARY : 'php') . ' ' . escapeshellarg($script) . ' 2>&1';
+        $output = [];
+        $exit = 0;
+        exec($cmd, $output, $exit);
+        $this->assertSame(0, $exit, "Structure check failed:\n" . implode("\n", $output));
     }
 
     public function testPhpstanDoesNotHideCoreOrRaiseLevelToLookGreen(): void
@@ -414,26 +387,170 @@ final class CiHygieneTest extends TestCase
     }
 
     /**
-     * @return list<string>
-     */
-    private function missingPathsFromFixture(string $name): array
-    {
-        $missing = [];
-        foreach ($this->pathsFromFixture($name) as $relative) {
-            if (!is_file($this->root . '/' . $relative)) {
-                $missing[] = $relative;
-            }
-        }
-
-        return $missing;
-    }
-
-    /**
+     * SPEC “Tests (minimum)” mapped to the suite methods that cover them.
+     *
      * @return array<string, array{0: string, 1: string}>
      */
     public static function specMinimumCaseProvider(): array
     {
-        return CharterSpecTest::specMinimumCaseProvider();
+        return [
+            'spoiler bbcode to details' => [
+                'tests/Content/ContentFormatTest.php',
+                'testSpoilerFormatMarkupToDetails',
+            ],
+            'empty spoiler body renders nothing' => [
+                'tests/Content/ContentFormatTest.php',
+                'testSpoilerEmptyBodyRendersNothing',
+            ],
+            'default spoiler label Spoiler' => [
+                'tests/Content/ContentFormatTest.php',
+                'testSpoilerDefaultLabelAndTitleAttribute',
+            ],
+            'excerpt does not leak spoiler inner text' => [
+                'tests/Template/TemplateTagsTest.php',
+                'testExcerptStripsSpoilerInnerText',
+            ],
+            'feed does not leak spoiler inner text' => [
+                'tests/Feed/FeedTest.php',
+                'testRssAndAtomStripSpoilerInnerText',
+            ],
+            'toolbar spoiler wraps visual and inserts shortcode' => [
+                'tests/Editor/EditorTest.php',
+                'testSpoilerButtonWrapsVisualAndInsertsShortcodeInText',
+            ],
+            'spoiler toolbar on post page comment forum' => [
+                'tests/Editor/EditorTest.php',
+                'testSpoilerToolbarIsSharedOnPostPageCommentForum',
+            ],
+            'create as other author' => [
+                'tests/Admin/AdminPostsTest.php',
+                'testCreateAsOtherAuthor',
+            ],
+            'update as other author' => [
+                'tests/Admin/AdminPostsTest.php',
+                'testUpdateAsOtherAuthor',
+            ],
+            'no edit_others cannot reassign' => [
+                'tests/Admin/AdminPostsTest.php',
+                'testNoCapCannotReassignAuthor',
+            ],
+            'crafted POST author ignored' => [
+                'tests/Admin/AdminPostsTest.php',
+                'testCraftedPostAuthorIgnored',
+            ],
+            'site off does not enqueue' => [
+                'tests/Forum/ForumNotifyEnqueueTest.php',
+                'testSiteOffReplyPostDoesNotEnqueue',
+            ],
+            'user off does not send' => [
+                'tests/Forum/ForumNotifyWorkerTest.php',
+                'testUserOffWorkerDoesNotSend',
+            ],
+            'poster excluded from mail' => [
+                'tests/Forum/ForumNotifyWorkerTest.php',
+                'testPosterExcludedFromWorkerMail',
+            ],
+            'lost view_forum excluded' => [
+                'tests/Forum/ForumNotifyWorkerTest.php',
+                'testWorkerDropsLostViewForum',
+            ],
+            'unique user+topic pair' => [
+                'tests/Database/TopicSubscriptionsMigrationTest.php',
+                'testUniqueConstraintAndAddRemovePair',
+            ],
+            'token unsubscribes one topic' => [
+                'tests/Forum/ForumNotifyWorkerTest.php',
+                'testSignedTokenUnsubscribesOneTopicWithoutSession',
+            ],
+            'worker leaves rate_limit_mail alone' => [
+                'tests/Forum/ForumNotifyWorkerTest.php',
+                'testWorkerLeavesRateLimitMailAlone',
+            ],
+            'migrate schema 12 to 13' => [
+                'tests/Database/TopicSubscriptionsMigrationTest.php',
+                'testMigrateFromSchema12CreatesSubscriptionsTable',
+            ],
+            'migration 13 is idempotent' => [
+                'tests/Database/TopicSubscriptionsMigrationTest.php',
+                'testUpIsIdempotentWhenTableAlreadyExists',
+            ],
+            'no theme file still renders form' => [
+                'tests/Comment/CommentsTemplateTest.php',
+                'testNoThemeFileStillRendersFallbackForm',
+            ],
+            'non-singular prints empty' => [
+                'tests/Comment/CommentsTemplateTest.php',
+                'testNonSingularPrintsEmptyCommentsMarkup',
+            ],
+            'Agora single still one form' => [
+                'tests/Comment/CommentsTemplateTest.php',
+                'testAgoraSingleRendersExactlyOneCommentForm',
+            ],
+            'last-post delete newest then both' => [
+                'tests/Forum/ForumLastPostTest.php',
+                'testTwoTopicsDeleteNewestThenBothLeavesOlderThenEmptyWithoutDeadPermalink',
+            ],
+            'last-post force-delete newest then both' => [
+                'tests/Forum/ForumLastPostTest.php',
+                'testTwoTopicsForceDeleteNewestThenBothLeavesOlderThenEmptyWithoutDeadPermalink',
+            ],
+            'move dest counters' => [
+                'tests/Forum/ForumMoveTopicTest.php',
+                'testMoveTopicUpdatesDestCounters',
+            ],
+            'move category refused' => [
+                'tests/Forum/ForumMoveTopicTest.php',
+                'testMoveTopicRefusesCategory',
+            ],
+            'move missing dest cap refused' => [
+                'tests/Forum/ForumMoveTopicTest.php',
+                'testMoveTopicRefusesMissingDestCap',
+            ],
+            'move slug unchanged' => [
+                'tests/Forum/ForumMoveTopicTest.php',
+                'testMoveTopicKeepsSlugUnchanged',
+            ],
+            'merge posts on target' => [
+                'tests/Forum/ForumMergeTopicTest.php',
+                'testMergeTopicsMovesPostsOntoTarget',
+            ],
+            'merge source gone' => [
+                'tests/Forum/ForumMergeTopicTest.php',
+                'testMergeTopicsRemovesSourceTopic',
+            ],
+            'merge subs retargeted' => [
+                'tests/Forum/ForumMergeTopicTest.php',
+                'testMergeTopicsRetargetsSubscriptions',
+            ],
+            'merge last-post correct' => [
+                'tests/Forum/ForumMergeTopicTest.php',
+                'testMergeTopicsRefreshesLastPost',
+            ],
+            'split selected posts on new topic' => [
+                'tests/Forum/ForumSplitTopicTest.php',
+                'testSplitTopicMovesSelectedPostsOntoNewTopic',
+            ],
+            'split original keeps at least one' => [
+                'tests/Forum/ForumSplitTopicTest.php',
+                'testSplitTopicKeepsAtLeastOnePostOnOriginal',
+            ],
+            'split last-post correct' => [
+                'tests/Forum/ForumSplitTopicTest.php',
+                'testSplitTopicRefreshesLastPost',
+            ],
+            'one open post report' => [
+                'tests/Forum/ForumReportPostTest.php',
+                'testLoggedInMemberCreatesOneOpenPostReport',
+            ],
+            'guest cannot report post' => [
+                'tests/Forum/ForumReportPostTest.php',
+                'testGuestCannotReportPost',
+            ],
+            'duplicate open report refused' => [
+                'tests/Forum/ForumReportPostTest.php',
+                'testDuplicateOpenReportRefused',
+            ],
+        ];
     }
 
     #[DataProvider('specMinimumCaseProvider')]

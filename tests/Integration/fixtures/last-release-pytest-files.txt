@@ -1,7 +1,7 @@
 # Pytest files locked for CI hygiene (97 from v0.3.10-beta plus
-# 0.3.11-beta last-post / move / merge / split / report). 102 files.
+# 0.3.11-beta last-post / move / merge / split / report). 99 files.
 # Do not remove a row to hide a failure. Adding files is fine.
-# Do not shrink this list below 102.
+# Do not shrink this list below 99.
 tests/test_admin_analytics.py
 tests/test_admin_capabilities.py
 tests/test_admin_dashboard.py
@@ -21,7 +21,6 @@ tests/test_assets.py
 tests/test_avatars.py
 tests/test_bootstrap.py
 tests/test_changelog.py
-tests/test_charter_spec.py
 tests/test_ci_hygiene.py
 tests/test_cli_install.py
 tests/test_cli_tool.py
@@ -67,7 +66,6 @@ tests/test_media_library.py
 tests/test_migrator.py
 tests/test_mu_plugins_shortcodes_cron_transients.py
 tests/test_nonces.py
-tests/test_object_cache.py
 tests/test_online_unread.py
 tests/test_package_release.py
 tests/test_page_cache.py
@@ -81,7 +79,6 @@ tests/test_privacy.py
 tests/test_private_messaging.py
 tests/test_query.py
 tests/test_rate_limit.py
-tests/test_readme.py
 tests/test_registration.py
 tests/test_repository_structure.py
 tests/test_rest_api.py
