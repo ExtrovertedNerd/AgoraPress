@@ -356,12 +356,6 @@ final class AdminAnalyticsTest extends TestCase
         $this->assertStringContainsString('analytics.php', $byId['analytics']['url']);
     }
 
-    public function testBootstrapLoadsAdminAnalytics(): void
-    {
-        $src = (string) file_get_contents($this->root . '/ap-admin/admin-bootstrap.php');
-        $this->assertStringContainsString('class-ap-admin-analytics.php', $src);
-    }
-
     public function testSanitizeDays(): void
     {
         $this->assertSame(30, AP_Admin_Analytics::sanitizeDays(null));

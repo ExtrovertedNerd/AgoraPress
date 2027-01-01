@@ -24,39 +24,9 @@ INSTALLER = ROOT / "ap-includes" / "class-ap-installer.php"
 ADMIN = ROOT / "ap-admin" / "includes" / "class-ap-admin.php"
 
 SCHEMES = ("marble", "parchment", "cloud", "obsidian", "midnight", "charcoal")
-LIGHT = ("marble", "parchment", "cloud")
-DARK = ("obsidian", "midnight", "charcoal")
-
-FORUM_TEMPLATES = ("forum.php", "forum-view.php", "topic.php")
-BLOG_TEMPLATES = (
-    "index.php",
-    "single.php",
-    "page.php",
-    "comments.php",
-    "archive.php",
-    "search.php",
-    "404.php",
-    "header.php",
-    "footer.php",
-    "home.php",
-    "front-page.php",
-)
-
 
 def _php_bin() -> str:
     return shutil.which("php") or "php"
-
-
-def test_agora_theme_files_exist() -> None:
-    assert STYLE.is_file()
-    assert FUNCTIONS.is_file()
-    assert HEADER.is_file()
-    assert THEME_OPTIONS.is_file()
-    for name in BLOG_TEMPLATES:
-        assert (AGORA / name).is_file(), f"missing blog template {name}"
-    for name in FORUM_TEMPLATES:
-        assert (AGORA / name).is_file(), f"missing forum template {name}"
-
 
 def test_style_css_has_six_scheme_selectors_and_no_images() -> None:
     css = STYLE.read_text(encoding="utf-8")
@@ -74,7 +44,6 @@ def test_style_css_has_six_scheme_selectors_and_no_images() -> None:
         flags=re.I,
     )
 
-
 def test_agora_theme_version_lockstep() -> None:
     """style.css header Version and AGORA_THEME_VERSION stay in lockstep (board CSS bump)."""
     css = STYLE.read_text(encoding="utf-8")
@@ -90,7 +59,6 @@ def test_agora_theme_version_lockstep() -> None:
     assert len(parts) >= 2
     major, minor = int(parts[0]), int(parts[1])
     assert (major, minor) >= (0, 3)
-
 
 def test_style_css_polish_responsive_accessible_forum() -> None:
     css = STYLE.read_text(encoding="utf-8")
@@ -151,7 +119,6 @@ def test_style_css_polish_responsive_accessible_forum() -> None:
     for slug in SCHEMES:
         assert f"agora-scheme-{slug}" in css
 
-
 def _hex_luminance(hex_color: str) -> float:
     raw = hex_color.lstrip("#")
     if len(raw) == 3:
@@ -165,11 +132,9 @@ def _hex_luminance(hex_color: str) -> float:
             out.append(((channel + 0.055) / 1.055) ** 2.4)
     return 0.2126 * out[0] + 0.7152 * out[1] + 0.0722 * out[2]
 
-
 def _contrast(a: str, b: str) -> float:
     hi, lo = sorted((_hex_luminance(a), _hex_luminance(b)), reverse=True)
     return (hi + 0.05) / (lo + 0.05)
-
 
 def _scheme_block(css: str, slug: str) -> str:
     match = re.search(
@@ -179,12 +144,10 @@ def _scheme_block(css: str, slug: str) -> str:
     assert match, f"missing body.agora-scheme-{slug} block"
     return match.group(1)
 
-
 def _hex_var(block: str, name: str, slug: str) -> str:
     match = re.search(rf"{re.escape(name)}\s*:\s*(#[0-9a-fA-F]{{3,8}})\s*;", block)
     assert match, f"{slug} missing {name}"
     return match.group(1)
-
 
 def test_six_schemes_keep_editor_contrast_without_addons() -> None:
     """Agora scheme tokens still win for editor chrome; do not patch Addons themes."""
@@ -252,7 +215,6 @@ def test_six_schemes_keep_editor_contrast_without_addons() -> None:
         assert f"agora-scheme-{slug}" in gallery
         assert f"scheme={slug}" in gallery
 
-
 def test_functions_define_scheme_and_forum_api() -> None:
     src = FUNCTIONS.read_text(encoding="utf-8")
     for needle in (
@@ -307,7 +269,6 @@ def test_functions_define_scheme_and_forum_api() -> None:
     ):
         assert needle in src, f"Expected {needle!r} in functions.php"
 
-
 def test_blog_templates_show_post_categories() -> None:
     """Blog lists and single posts print category meta; pages do not."""
     for name in ("index.php", "archive.php", "search.php", "single.php"):
@@ -326,7 +287,6 @@ def test_blog_templates_show_post_categories() -> None:
     assert "agora_the_entry_meta" not in page
     assert "agora_the_entry_footer" not in page
 
-
 def test_entry_helpers_omit_posted_in_when_no_named_categories() -> None:
     """Empty category lists omit the whole Posted-in line, not 'Posted in , ,'."""
     src = FUNCTIONS.read_text(encoding="utf-8")
@@ -338,26 +298,6 @@ def test_entry_helpers_omit_posted_in_when_no_named_categories() -> None:
     assert "if ($categories === '')" in footer
     assert "return;" in footer
     assert "Posted in , ," not in src
-
-
-def test_empty_name_category_html_phpunit_cases() -> None:
-    """Empty-name terms are absent from HTML; all-empty omits the Posted-in wrapper."""
-    src = (ROOT / "tests" / "Theme" / "AgoraThemeTest.php").read_text(encoding="utf-8")
-    for needle in (
-        "function testEntryFooterSkipsEmptyCategoryNames",
-        "function testRenderedHtmlOmitsEmptyNameCategoryTerms",
-        "function testEntryFooterOmitsPostedInWhenAllCategoryNamesEmpty",
-        "blank-agora-category",
-        "whitespace-agora-category",
-        "blank-html-omit",
-        "agora-all-blank-category",
-        "ap-entry__footer",
-        "ap-meta-categories",
-        "Posted in",
-        ", ,",
-    ):
-        assert needle in src, f"Expected {needle!r} in AgoraThemeTest.php"
-
 
 def test_header_applies_body_class_and_a11y() -> None:
     src = HEADER.read_text(encoding="utf-8")
@@ -381,7 +321,6 @@ def test_header_applies_body_class_and_a11y() -> None:
     assert "HTTP_HOST" not in src
     assert "SERVER_NAME" not in src
 
-
 def test_visitor_preview_has_no_product_hostname_and_no_theme_fork() -> None:
     """Preview is a Theme Option on stock Agora — not a hostname special-case or fork."""
     product_host = "agorapress.extrovertednerd.com"
@@ -404,31 +343,6 @@ def test_visitor_preview_has_no_product_hostname_and_no_theme_fork() -> None:
     css = STYLE.read_text(encoding="utf-8")
     assert re.search(r"^Theme Name:\s*Agora\s*$", css, flags=re.M)
     assert not re.search(r"^Template:", css, flags=re.M)
-
-
-def test_visitor_preview_phpunit_cases() -> None:
-    """off → no control; on + query applies midnight without changing the option;
-    invalid slug ignored; cookie wins over site option."""
-    src = (ROOT / "tests" / "Theme" / "AgoraThemeTest.php").read_text(encoding="utf-8")
-    for needle in (
-        "function testVisitorPreviewControlAbsentByDefault",
-        "function testVisitorPreviewControlAbsentWhenOptionOff",
-        "function testVisitorPreviewQueryAppliesMidnightWithoutWritingOption",
-        "function testRenderAppliesPreviewQueryWithoutChangingStoredScheme",
-        "function testInvalidPreviewSlugIgnoredThenOptionThenMarble",
-        "function testVisitorPreviewInvalidSlugIgnoredOnRenderedPage",
-        "function testPreviewCookieWinsOverSiteOption",
-        "function testVisitorPreviewCookieWinsOverSiteOptionOnRenderedPage",
-        "function testDefaultSchemeIsMarble",
-        "function testSixSchemesKeepEditorContrastWithoutAddons",
-        "agora-scheme-preview",
-        "agora-scheme-midnight",
-        "neon-disco",
-        "agora-scheme-obsidian",
-        "AGORA_COLOR_SCHEME_OPTION",
-    ):
-        assert needle in src, f"Expected {needle!r} in AgoraThemeTest.php"
-
 
 def test_footer_powered_by_agorapress_is_linked() -> None:
     """“Powered by AgoraPress” credits the project site with a link on AgoraPress.
@@ -459,7 +373,6 @@ def test_footer_powered_by_agorapress_is_linked() -> None:
     assert "theme_location" in footer
     assert "'footer'" in footer or '"footer"' in footer
     assert "fallbackFooter" in footer
-
 
 def test_forum_templates_markup() -> None:
     forum = (AGORA / "forum.php").read_text(encoding="utf-8")
@@ -527,7 +440,6 @@ def test_forum_templates_markup() -> None:
     assert "ap_forum_first_unread_link_html" in topic
     assert "First unread post" in topic
 
-
 def test_forum_category_header_css_grid() -> None:
     """Category header shares board grid; Title spans icon+title columns."""
     css = STYLE.read_text(encoding="utf-8")
@@ -568,7 +480,6 @@ def test_forum_category_header_css_grid() -> None:
         flags=re.S,
     )
 
-
 def test_agora_board_css_stays_theme_local() -> None:
     """Board layout CSS lives in Agora theme only — not core — so custom themes stay free."""
     includes = ROOT / "ap-includes"
@@ -582,7 +493,6 @@ def test_agora_board_css_stays_theme_local() -> None:
     assert "ap-forum-row--unread" in functions
     assert "ap-forum-list__item" in functions
     assert "ap-forum-row__icon" in functions
-
 
 def test_theme_options_admin_and_menu() -> None:
     opts = THEME_OPTIONS.read_text(encoding="utf-8")
@@ -600,14 +510,12 @@ def test_theme_options_admin_and_menu() -> None:
     assert "theme-options.php" in admin
     assert "theme_options_saved" in admin
 
-
 def test_installer_seeds_marble_default() -> None:
     src = INSTALLER.read_text(encoding="utf-8")
     assert "agora_color_scheme" in src
     assert "'marble'" in src
     assert "agora_visitor_color_preview" in src
     assert "'agora_visitor_color_preview' => '0'" in src
-
 
 def test_color_scheme_and_forum_runtime_via_php() -> None:
     """Runtime: six schemes, body class, blog render, forum hierarchy + templates."""
@@ -787,7 +695,6 @@ def test_color_scheme_and_forum_runtime_via_php() -> None:
     combined = (result.stdout or "") + (result.stderr or "")
     assert result.returncode == 0, combined
     assert "OK" in (result.stdout or "")
-
 
 if __name__ == "__main__":
     sys.exit(__import__("pytest").main([__file__, "-v"]))

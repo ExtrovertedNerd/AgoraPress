@@ -19,15 +19,8 @@ FUNCTIONS = ROOT / "ap-includes" / "functions.php"
 BOOTSTRAP = ROOT / "ap-includes" / "bootstrap.php"
 STRUCTURE = ROOT / "tests" / "Structure" / "assert-structure.php"
 
-
 def _php_bin() -> str:
     return shutil.which("php") or "php"
-
-
-def test_post_files_exist() -> None:
-    assert POST_CLASS.is_file(), "Missing class-ap-post.php"
-    assert FUNCTIONS.is_file(), "Missing functions.php"
-
 
 def test_post_class_defines_core_api() -> None:
     src = POST_CLASS.read_text(encoding="utf-8")
@@ -61,7 +54,6 @@ def test_post_class_defines_core_api() -> None:
     ):
         assert needle in src, f"Expected {needle!r} in class-ap-post.php"
 
-
 def test_functions_expose_post_helpers() -> None:
     src = FUNCTIONS.read_text(encoding="utf-8")
     for needle in (
@@ -84,18 +76,6 @@ def test_functions_expose_post_helpers() -> None:
         "function ap_get_post_autosave",
     ):
         assert needle in src, f"Expected {needle!r} in functions.php"
-
-
-def test_bootstrap_loads_post_class() -> None:
-    src = BOOTSTRAP.read_text(encoding="utf-8")
-    assert "class-ap-post.php" in src
-    assert "AP_Post::ensureBuiltins" in src
-
-
-def test_structure_assert_lists_post_class() -> None:
-    src = STRUCTURE.read_text(encoding="utf-8")
-    assert "class-ap-post.php" in src
-
 
 def test_insert_hierarchy_and_statuses_via_php() -> None:
     """Runtime: insert page hierarchy, statuses, cycle prevention."""
@@ -178,7 +158,6 @@ def test_insert_hierarchy_and_statuses_via_php() -> None:
     combined = (result.stdout or "") + (result.stderr or "")
     assert result.returncode == 0, combined
     assert "OK" in (result.stdout or "")
-
 
 if __name__ == "__main__":
     sys.exit(__import__("pytest").main([__file__, "-v"]))

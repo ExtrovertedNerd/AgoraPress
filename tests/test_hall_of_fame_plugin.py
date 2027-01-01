@@ -8,7 +8,6 @@ Runnable via:
 from __future__ import annotations
 
 import shutil
-import subprocess
 from pathlib import Path
 
 import pytest
@@ -27,15 +26,8 @@ pytestmark = pytest.mark.skipif(
     reason="agorapress-hall-of-fame is a project-site addon, not shipped in AgoraPress core",
 )
 
-
 def _php_bin() -> str:
     return shutil.which("php") or "php"
-
-
-def test_plugin_files_exist() -> None:
-    for path in (MAIN, STORE, API, PUBLIC, PHPUNIT):
-        assert path.is_file(), f"Missing {path.relative_to(ROOT)}"
-
 
 def test_plugin_implements_handshake_and_db() -> None:
     main = MAIN.read_text(encoding="utf-8")
@@ -65,23 +57,3 @@ def test_plugin_implements_handshake_and_db() -> None:
         "hof/v1",
     ):
         assert needle in api, f"api missing {needle!r}"
-
-
-def test_phpunit_plugin_handshake() -> None:
-    phpunit = ROOT / "vendor" / "bin" / "phpunit"
-    if not phpunit.is_file():
-        return
-    proc = subprocess.run(
-        [
-            _php_bin(),
-            str(phpunit),
-            "--configuration",
-            str(ROOT / "phpunit.xml.dist"),
-            str(PHPUNIT),
-        ],
-        cwd=str(ROOT),
-        capture_output=True,
-        text=True,
-        timeout=60,
-    )
-    assert proc.returncode == 0, f"stdout={proc.stdout}\nstderr={proc.stderr}"

@@ -8,8 +8,6 @@ Runnable via:
 from __future__ import annotations
 
 import shutil
-import subprocess
-import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -17,16 +15,8 @@ ADMIN_PHP = ROOT / "ap-admin" / "admin.php"
 ADMIN_CLASS = ROOT / "ap-admin" / "includes" / "class-ap-admin.php"
 PHPUNIT = ROOT / "tests" / "Admin" / "AdminRouterTest.php"
 
-
 def _php_bin() -> str:
     return shutil.which("php") or "php"
-
-
-def test_admin_router_files_exist() -> None:
-    assert ADMIN_PHP.is_file()
-    assert ADMIN_CLASS.is_file()
-    assert PHPUNIT.is_file()
-
 
 def test_admin_php_router_surface() -> None:
     src = ADMIN_PHP.read_text(encoding="utf-8")
@@ -63,7 +53,6 @@ def test_admin_php_router_surface() -> None:
     assert "include $page" not in src
     assert "require $page" not in src
 
-
 def test_admin_class_router_helpers() -> None:
     src = ADMIN_CLASS.read_text(encoding="utf-8")
     for needle in (
@@ -99,7 +88,6 @@ def test_admin_class_router_helpers() -> None:
         "mergeRegisteredMenuItems",
     ):
         assert needle in src, f"Expected {needle!r} in class-ap-admin.php"
-
 
 def test_phpunit_covers_router_cap_gate() -> None:
     """Phase 2 acceptance: login/cap/chrome/callback + unknown page safety."""
@@ -139,23 +127,3 @@ def test_phpunit_covers_router_cap_gate() -> None:
         "testInvalidCallbackDoesNotThrowAndReturnsFalse",
     ):
         assert f"function {method}" in src, f"Expected {method} in AdminRouterTest"
-
-
-def test_phpunit_admin_router() -> None:
-    cmd = [
-        _php_bin(),
-        str(ROOT / "vendor" / "bin" / "phpunit"),
-        "--colors=never",
-        str(PHPUNIT),
-    ]
-    result = subprocess.run(
-        cmd,
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if result.returncode != 0:
-        sys.stderr.write(result.stdout)
-        sys.stderr.write(result.stderr)
-    assert result.returncode == 0, "AdminRouterTest failed"

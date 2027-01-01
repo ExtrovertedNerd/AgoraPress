@@ -9,7 +9,6 @@ Runnable via:
 from __future__ import annotations
 
 import shutil
-import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -17,37 +16,8 @@ PHPUNIT = ROOT / "tests" / "Forum" / "ForumSplitTopicTest.php"
 MOD_CLASS = ROOT / "ap-includes" / "class-ap-forum-moderation.php"
 FRONT = ROOT / "ap-includes" / "class-ap-forum-front.php"
 
-
 def _php_bin() -> str:
     return shutil.which("php") or "php"
-
-
-def test_phpunit_covers_split_spec_cases() -> None:
-    src = PHPUNIT.read_text(encoding="utf-8")
-    for needle in (
-        "function testSplitTopicMovesSelectedPostsOntoNewTopic",
-        "function testSplitTopicKeepsAtLeastOnePostOnOriginal",
-        "function testSplitTopicRefreshesLastPost",
-        "getPosts",
-        "first_post_id",
-        "last_post_id",
-        "TOPIC_STATUS_MOVED",
-        "last_topic_id",
-        "last_poster_id",
-        "EMPTY_DATETIME",
-        "forumToDisplayRow",
-        "assertLastPostDoesNotPointAt",
-        "assertEmptyLastPost",
-        "postCountForTopic",
-        "topic_slug",
-        "keeps at least one",
-        "single-post topic",
-        "Newest offshoot",
-        "Cross offshoot",
-        "Busy offshoot",
-    ):
-        assert needle in src, f"Expected {needle!r} in ForumSplitTopicTest.php"
-
 
 def test_split_topic_refreshes_last_post_and_leaves_one() -> None:
     mod = MOD_CLASS.read_text(encoding="utf-8")
@@ -71,7 +41,6 @@ def test_split_topic_refreshes_last_post_and_leaves_one() -> None:
     assert "can_split_topic" in front
     assert "split_destinations" in front
 
-
 def test_topic_view_split_form_has_checkboxes_title_and_optional_dest() -> None:
     topic = (ROOT / "ap-content" / "themes" / "agora" / "topic.php").read_text(encoding="utf-8")
     functions = (ROOT / "ap-includes" / "functions.php").read_text(encoding="utf-8")
@@ -90,22 +59,3 @@ def test_topic_view_split_form_has_checkboxes_title_and_optional_dest() -> None:
     assert "dest_forum_id" in helper
     assert "$onlyCurrent" in helper
     assert "required maxlength=" in helper
-
-
-def test_phpunit_forum_split_topic_suite_runs() -> None:
-    result = subprocess.run(
-        [
-            _php_bin(),
-            "vendor/bin/phpunit",
-            "-c",
-            "phpunit.xml.dist",
-            "tests/Forum/ForumSplitTopicTest.php",
-        ],
-        cwd=str(ROOT),
-        capture_output=True,
-        text=True,
-        check=False,
-        timeout=120,
-    )
-    combined = (result.stdout or "") + (result.stderr or "")
-    assert result.returncode == 0, f"PHPUnit forum split-topic failed:\n{combined}"

@@ -8,7 +8,6 @@ Runnable via:
 from __future__ import annotations
 
 import shutil
-import subprocess
 import sys
 from pathlib import Path
 
@@ -17,10 +16,8 @@ ADMIN = ROOT / "ap-admin"
 ADMIN_CLASS = ADMIN / "includes" / "class-ap-admin.php"
 PHPUNIT = ROOT / "tests" / "Admin" / "AdminCapabilityTest.php"
 
-
 def _php_bin() -> str:
     return shutil.which("php") or "php"
-
 
 def test_admin_capability_helpers_exist() -> None:
     src = ADMIN_CLASS.read_text(encoding="utf-8")
@@ -44,7 +41,6 @@ def test_admin_capability_helpers_exist() -> None:
         "function getRegisteredAdminPage",
     ):
         assert needle in src, f"Expected {needle!r} in class-ap-admin.php"
-
 
 def test_screens_gate_with_require_capability() -> None:
     screens = {
@@ -83,7 +79,6 @@ def test_screens_gate_with_require_capability() -> None:
         src = (ADMIN / name).read_text(encoding="utf-8")
         assert "requireCapability" in src, f"{name} missing requireCapability"
         assert cap_hint in src, f"{name} missing capability hint {cap_hint!r}"
-
 
 def test_handlers_check_permissions() -> None:
     checks = {
@@ -136,7 +131,6 @@ def test_handlers_check_permissions() -> None:
         for needle in needles:
             assert needle in src, f"Expected {needle!r} in {path.name}"
 
-
 def test_phpunit_capability_suite_exists() -> None:
     assert PHPUNIT.is_file(), "Missing AdminCapabilityTest.php"
     src = PHPUNIT.read_text(encoding="utf-8")
@@ -149,29 +143,6 @@ def test_phpunit_capability_suite_exists() -> None:
     assert "testUpdatePersistsPostedAuthorWhenAllowed" in src
     assert "testUpdateKeepsExistingAuthorWhenAssignmentNotAllowed" in src
     assert "testUpdateIgnoresCraftedForbiddenAuthorId" in src
-
-
-def test_admin_capability_runtime_via_phpunit() -> None:
-    """Run the focused PHPUnit file when vendor is present."""
-    phpunit = ROOT / "vendor" / "bin" / "phpunit"
-    if not phpunit.is_file():
-        return
-    result = subprocess.run(
-        [
-            _php_bin(),
-            str(phpunit),
-            "--configuration",
-            str(ROOT / "phpunit.xml.dist"),
-            str(PHPUNIT),
-        ],
-        cwd=str(ROOT),
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    combined = (result.stdout or "") + (result.stderr or "")
-    assert result.returncode == 0, combined
-
 
 if __name__ == "__main__":
     sys.exit(__import__("pytest").main([__file__, "-v"]))

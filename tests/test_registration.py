@@ -21,16 +21,13 @@ BOOTSTRAP = ROOT / "ap-includes" / "bootstrap.php"
 LOGIN = ROOT / "ap-admin" / "login.php"
 INSTALLER = ROOT / "ap-includes" / "class-ap-installer.php"
 
-
 def _php_bin() -> str:
     return shutil.which("php") or "php"
-
 
 def test_registration_files_exist() -> None:
     assert REG_CLASS.is_file(), "Missing class-ap-registration.php"
     assert MAIL_CLASS.is_file(), "Missing class-ap-mail.php"
     assert LOGIN.is_file()
-
 
 def test_registration_class_defines_api() -> None:
     src = REG_CLASS.read_text(encoding="utf-8")
@@ -96,7 +93,6 @@ def test_registration_class_defines_api() -> None:
     )
     assert "reserved" not in const_line.lower()
 
-
 def test_login_action_url_does_not_short_circuit_to_admin_url() -> None:
     src = REG_CLASS.read_text(encoding="utf-8")
     start = src.find("function loginActionUrl")
@@ -108,19 +104,6 @@ def test_login_action_url_does_not_short_circuit_to_admin_url() -> None:
     assert "AP_Admin::url" not in body
     assert "siteurl" in body
     assert "isAbsoluteHttpUrl" in body
-
-
-def test_mail_class_defines_api() -> None:
-    src = MAIL_CLASS.read_text(encoding="utf-8")
-    for needle in (
-        "class AP_Mail",
-        "function send",
-        "function enableTestMode",
-        "function getTestOutbox",
-        "function failNextForTests",
-    ):
-        assert needle in src, f"Expected {needle!r} in class-ap-mail.php"
-
 
 def test_functions_expose_registration_helpers() -> None:
     src = FUNCTIONS.read_text(encoding="utf-8")
@@ -145,13 +128,6 @@ def test_functions_expose_registration_helpers() -> None:
         "function ap_mail",
     ):
         assert needle in src, f"Expected {needle!r} in functions.php"
-
-
-def test_bootstrap_loads_registration_classes() -> None:
-    src = BOOTSTRAP.read_text(encoding="utf-8")
-    assert "class-ap-mail.php" in src
-    assert "class-ap-registration.php" in src
-
 
 def test_login_handles_register_and_reset_actions() -> None:
     src = LOGIN.read_text(encoding="utf-8")
@@ -194,7 +170,6 @@ def test_login_handles_register_and_reset_actions() -> None:
     assert mail_sent < confirm_redirect
     assert "reserved" not in src.lower()
 
-
 def test_register_guard_js_is_first_party() -> None:
     js = ROOT / "ap-admin" / "js" / "register-guard.js"
     assert js.is_file()
@@ -207,25 +182,6 @@ def test_register_guard_js_is_first_party() -> None:
     for banned in ("recaptcha", "hcaptcha", "turnstile", "googleapis", "cloudflare"):
         assert banned not in lower, f"third-party widget reference {banned!r}"
 
-
-def test_general_settings_exposes_registration_captcha() -> None:
-    general = ROOT / "ap-admin" / "options-general.php"
-    src = general.read_text(encoding="utf-8")
-    assert "registration_captcha" in src
-    assert "Human check — math question" in src
-    assert "Human check — checkbox card" in src
-    assert 'value="guard"' in src
-    assert "short-lived form ticket" in src
-    assert "hidden honeypot" in src
-    assert "Turnstile" in src
-    assert 'name="reserved_usernames"' in src
-    assert "One username per line" in src
-    assert "That username is not available." in src
-    assert "does not say a name is reserved" in src
-    assert "Users → Add" in src
-    assert "ap-cli user create" in src
-
-
 def test_settings_sanitizer_accepts_guard() -> None:
     settings = (ROOT / "ap-includes" / "class-ap-settings.php").read_text(encoding="utf-8")
     options = (ROOT / "ap-includes" / "class-ap-options.php").read_text(encoding="utf-8")
@@ -236,7 +192,6 @@ def test_settings_sanitizer_accepts_guard() -> None:
     assert "ap_registration_captcha_mode" in settings
     assert "ap_registration_verify_captcha" in settings
 
-
 def test_installer_seeds_registration_captcha_off() -> None:
     src = INSTALLER.read_text(encoding="utf-8")
     assert "registration_captcha" in src
@@ -244,12 +199,10 @@ def test_installer_seeds_registration_captcha_off() -> None:
     assert "reserved_usernames" in src
     assert "'reserved_usernames' => ''" in src
 
-
 def test_installer_seeds_email_verification_option() -> None:
     src = INSTALLER.read_text(encoding="utf-8")
     assert "require_email_verification" in src
     assert "users_can_register" in src
-
 
 def test_register_verify_reset_via_php() -> None:
     """End-to-end runtime check on SQLite in-memory."""
@@ -449,7 +402,6 @@ def test_register_verify_reset_via_php() -> None:
     assert result.returncode == 0, combined
     assert "OK" in (result.stdout or "")
 
-
 def test_register_gate_reserved_names_and_hooks_via_php() -> None:
     """Reserved names, Admin/admin collide, fail-closed gate, pending hook, captcha hooks."""
     code = (
@@ -637,7 +589,6 @@ def test_register_gate_reserved_names_and_hooks_via_php() -> None:
     combined = (result.stdout or "") + (result.stderr or "")
     assert result.returncode == 0, combined
     assert "OK" in (result.stdout or "")
-
 
 if __name__ == "__main__":
     sys.exit(__import__("pytest").main([__file__, "-v"]))

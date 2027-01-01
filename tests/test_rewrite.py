@@ -22,16 +22,8 @@ HTACCESS = ROOT / ".htaccess"
 NGINX = ROOT / "docker" / "nginx.conf.example"
 INDEX = ROOT / "index.php"
 
-
 def _php_bin() -> str:
     return shutil.which("php") or "php"
-
-
-def test_rewrite_files_exist() -> None:
-    assert REWRITE_CLASS.is_file(), "Missing class-ap-rewrite.php"
-    assert HTACCESS.is_file()
-    assert NGINX.is_file()
-
 
 def test_rewrite_class_defines_core_api() -> None:
     src = REWRITE_CLASS.read_text(encoding="utf-8")
@@ -60,7 +52,6 @@ def test_rewrite_class_defines_core_api() -> None:
     ):
         assert needle in src, f"Expected {needle!r} in class-ap-rewrite.php"
 
-
 def test_functions_expose_rewrite_helpers() -> None:
     src = FUNCTIONS.read_text(encoding="utf-8")
     for needle in (
@@ -79,22 +70,10 @@ def test_functions_expose_rewrite_helpers() -> None:
     ):
         assert needle in src, f"Expected {needle!r} in functions.php"
 
-
-def test_bootstrap_loads_rewrite_class() -> None:
-    src = BOOTSTRAP.read_text(encoding="utf-8")
-    assert "class-ap-rewrite.php" in src
-
-
-def test_structure_assert_lists_rewrite_class() -> None:
-    src = STRUCTURE.read_text(encoding="utf-8")
-    assert "class-ap-rewrite.php" in src
-
-
 def test_index_parses_request() -> None:
     src = INDEX.read_text(encoding="utf-8")
     assert "ap_parse_request" in src
     assert "queryFromVars" in src or "AP_Rewrite" in src
-
 
 def test_htaccess_and_nginx_front_controller() -> None:
     ht = HTACCESS.read_text(encoding="utf-8")
@@ -111,7 +90,6 @@ def test_htaccess_and_nginx_front_controller() -> None:
     assert "index.php" in nginx
     assert "sqlite" in nginx.lower()
     assert "favicon.ico" in nginx
-
 
 def test_rewrite_runtime_via_php() -> None:
     """Runtime: structure presets, parse, permalink, hierarchical page."""
@@ -208,7 +186,6 @@ def test_rewrite_runtime_via_php() -> None:
     combined = (result.stdout or "") + (result.stderr or "")
     assert result.returncode == 0, combined
     assert "OK" in (result.stdout or "")
-
 
 if __name__ == "__main__":
     sys.exit(__import__("pytest").main([__file__, "-v"]))

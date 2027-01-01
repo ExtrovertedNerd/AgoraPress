@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import shutil
 import subprocess
-import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -17,24 +16,8 @@ ADMIN = ROOT / "ap-admin"
 INCLUDES = ROOT / "ap-includes"
 STRUCTURE = ROOT / "tests" / "Structure" / "assert-structure.php"
 
-
 def _php_bin() -> str:
     return shutil.which("php") or "php"
-
-
-def test_admin_user_files_exist() -> None:
-    required = [
-        ADMIN / "users.php",
-        ADMIN / "user-new.php",
-        ADMIN / "user-edit.php",
-        ADMIN / "profile.php",
-        ADMIN / "includes" / "class-ap-users-list-table.php",
-        ADMIN / "includes" / "class-ap-admin-user-edit.php",
-        INCLUDES / "class-ap-user.php",
-    ]
-    for path in required:
-        assert path.is_file(), f"Missing {path.relative_to(ROOT)}"
-
 
 def test_user_class_defines_crud_api() -> None:
     src = (INCLUDES / "class-ap-user.php").read_text(encoding="utf-8")
@@ -57,7 +40,6 @@ def test_user_class_defines_crud_api() -> None:
     ):
         assert needle in src, f"Expected {needle!r} in AP_User"
 
-
 def test_users_list_table_api() -> None:
     src = (ADMIN / "includes" / "class-ap-users-list-table.php").read_text(
         encoding="utf-8"
@@ -78,7 +60,6 @@ def test_users_list_table_api() -> None:
         "ap-user-status pending",
     ):
         assert needle in src, f"Expected {needle!r} in users list table"
-
 
 def test_admin_user_edit_api() -> None:
     src = (ADMIN / "includes" / "class-ap-admin-user-edit.php").read_text(
@@ -114,7 +95,6 @@ def test_admin_user_edit_api() -> None:
     ):
         assert needle in src, f"Expected {needle!r} in admin user edit"
 
-
 def test_screens_require_caps_and_use_classes() -> None:
     users = (ADMIN / "users.php").read_text(encoding="utf-8")
     assert "list_users" in users
@@ -134,12 +114,10 @@ def test_screens_require_caps_and_use_classes() -> None:
     assert "profile" in profile.lower()
     assert "AP_Admin_User_Edit" in profile
 
-
 def test_admin_header_does_not_clobber_user_variable() -> None:
     header = (ADMIN / "admin-header.php").read_text(encoding="utf-8")
     assert "$user =" not in header
     assert "$ap_admin_user" in header
-
 
 def test_user_edit_keeps_target_after_header() -> None:
     src = (ADMIN / "user-edit.php").read_text(encoding="utf-8")
@@ -147,12 +125,10 @@ def test_user_edit_keeps_target_after_header() -> None:
     assert "renderForm($editUser" in after
     assert "renderForm($user" not in after
 
-
 def test_pending_status_badge_css() -> None:
     css = (ADMIN / "css" / "admin.css").read_text(encoding="utf-8")
     assert ".ap-user-status" in css
     assert ".ap-user-status.pending" in css
-
 
 def test_admin_menu_includes_users() -> None:
     src = (ADMIN / "includes" / "class-ap-admin.php").read_text(encoding="utf-8")
@@ -164,13 +140,6 @@ def test_admin_menu_includes_users() -> None:
     assert "topic_unsubscribed" in src
     assert "verification_resent" in src
     assert "user_activated" in src
-
-
-def test_bootstrap_loads_user_admin_classes() -> None:
-    src = (ADMIN / "admin-bootstrap.php").read_text(encoding="utf-8")
-    assert "class-ap-users-list-table.php" in src
-    assert "class-ap-admin-user-edit.php" in src
-
 
 def test_procedural_helpers_exist() -> None:
     src = (INCLUDES / "functions.php").read_text(encoding="utf-8")
@@ -185,20 +154,6 @@ def test_procedural_helpers_exist() -> None:
         "function ap_generate_password",
     ):
         assert needle in src, f"Expected {needle!r} in functions.php"
-
-
-def test_structure_script_includes_user_screens() -> None:
-    src = STRUCTURE.read_text(encoding="utf-8")
-    for path in (
-        "ap-admin/users.php",
-        "ap-admin/user-new.php",
-        "ap-admin/user-edit.php",
-        "ap-admin/profile.php",
-        "ap-admin/includes/class-ap-users-list-table.php",
-        "ap-admin/includes/class-ap-admin-user-edit.php",
-    ):
-        assert path in src, f"Structure script missing {path}"
-
 
 def test_php_syntax_of_user_admin_files() -> None:
     php = _php_bin()
@@ -219,19 +174,3 @@ def test_php_syntax_of_user_admin_files() -> None:
             check=False,
         )
         assert proc.returncode == 0, f"php -l failed for {path.name}: {proc.stderr or proc.stdout}"
-
-
-def test_phpunit_admin_users_when_available() -> None:
-    phpunit = ROOT / "vendor" / "bin" / "phpunit"
-    if not phpunit.is_file():
-        return
-    proc = subprocess.run(
-        [str(phpunit), "tests/Admin/AdminUsersTest.php", "--colors=never"],
-        cwd=str(ROOT),
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if proc.returncode != 0:
-        sys.stderr.write(proc.stdout + "\n" + proc.stderr)
-    assert proc.returncode == 0, "AdminUsersTest PHPUnit suite failed"

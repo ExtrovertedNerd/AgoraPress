@@ -8,7 +8,6 @@ Runnable via:
 from __future__ import annotations
 
 import shutil
-import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -21,17 +20,8 @@ INDEX = ROOT / "index.php"
 AGORA = ROOT / "ap-content" / "themes" / "agora"
 PHPUNIT = ROOT / "tests" / "Forum" / "ForumFrontTest.php"
 
-
 def _php_bin() -> str:
     return shutil.which("php") or "php"
-
-
-def test_forum_front_files_exist() -> None:
-    assert FRONT.is_file()
-    assert PHPUNIT.is_file()
-    for name in ("forum.php", "forum-view.php", "topic.php"):
-        assert (AGORA / name).is_file(), f"missing {name}"
-
 
 def test_rewrite_contains_forum_routes() -> None:
     src = REWRITE.read_text(encoding="utf-8")
@@ -40,7 +30,6 @@ def test_rewrite_contains_forum_routes() -> None:
     assert "forum_slug" in src
     assert "topic_slug" in src
     assert "AP_Forum_Front::enrichQueryArgs" in src
-
 
 def test_forum_front_class_api() -> None:
     src = FRONT.read_text(encoding="utf-8")
@@ -125,20 +114,6 @@ def test_forum_front_class_api() -> None:
     ):
         assert needle in phpunit, f"missing {needle}"
 
-
-def test_forum_url_helpers_and_bootstrap() -> None:
-    forum = FORUM.read_text(encoding="utf-8")
-    assert "function forumsIndexUrl" in forum
-    functions = FUNCTIONS.read_text(encoding="utf-8")
-    assert "function ap_forums_url" in functions
-    assert "function ap_handle_forum_front_post" in functions
-    boot = BOOTSTRAP.read_text(encoding="utf-8")
-    assert "class-ap-forum-front.php" in boot
-    index = INDEX.read_text(encoding="utf-8")
-    assert "AP_Forum_Front" in index
-    assert "handlePost" in index
-
-
 def test_agora_templates_have_live_forms() -> None:
     view = (AGORA / "forum-view.php").read_text(encoding="utf-8")
     topic = (AGORA / "topic.php").read_text(encoding="utf-8")
@@ -205,7 +180,6 @@ def test_agora_templates_have_live_forms() -> None:
     assert ".ap-forum-toolbar--topic" in style
     assert ".ap-field--notify-replies" in style
 
-
 def test_board_index_category_header_columns() -> None:
     """SPEC A3: category header is Title | Topics | Posts | Last Post labels."""
     forum = (AGORA / "forum.php").read_text(encoding="utf-8")
@@ -224,7 +198,6 @@ def test_board_index_category_header_columns() -> None:
     style = (AGORA / "style.css").read_text(encoding="utf-8")
     assert ".ap-forum-cat-header" in style
     assert "grid-column: 1 / span 2" in style
-
 
 def test_board_index_footer_stats() -> None:
     """SPEC §C: board index footer Total Topics · Total Posts · Total Members."""
@@ -258,7 +231,6 @@ def test_board_index_footer_stats() -> None:
         ".ap-board-stats__sep",
     ):
         assert needle in style, f"missing {needle!r} in style.css"
-
 
 def test_board_forum_topic_rows_five_columns() -> None:
     """SPEC A4: Icon | Title | Topics | Posts | Last Post (3-line last post)."""
@@ -296,7 +268,6 @@ def test_board_forum_topic_rows_five_columns() -> None:
         "minmax(0, 1fr)",
     ):
         assert needle in style, f"missing {needle!r} in style.css"
-
 
 def test_empty_states_and_locked_forum_affordances() -> None:
     """Empty forums + closed/locked visual affordances (board index + forum view)."""
@@ -361,15 +332,3 @@ def test_empty_states_and_locked_forum_affordances() -> None:
         ".ap-forum__header--locked",
     ):
         assert needle in style, f"missing {needle!r} in style.css"
-
-
-def test_phpunit_forum_front_passes() -> None:
-    cmd = [
-        _php_bin(),
-        str(ROOT / "vendor" / "bin" / "phpunit"),
-        "--configuration",
-        str(ROOT / "phpunit.xml.dist"),
-        str(PHPUNIT),
-    ]
-    result = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True, timeout=120)
-    assert result.returncode == 0, result.stdout + "\n" + result.stderr

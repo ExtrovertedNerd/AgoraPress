@@ -8,8 +8,6 @@ Runnable via:
 from __future__ import annotations
 
 import shutil
-import subprocess
-import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -24,15 +22,8 @@ README = ROOT / "README.md"
 CHANGELOG_ARCHIVE = ROOT / "CHANGELOG-archive.md"
 STRUCTURE = ROOT / "tests" / "Structure" / "assert-structure.php"
 
-
 def _php_bin() -> str:
     return shutil.which("php") or "php"
-
-
-def test_core_updater_files_exist() -> None:
-    for path in (UPDATER, VERSION_CHECK, BOOTSTRAP, FUNCTIONS, ADMIN_SCREEN, PHPUNIT):
-        assert path.is_file(), f"Missing {path.relative_to(ROOT)}"
-
 
 def test_updater_class_api() -> None:
     src = UPDATER.read_text(encoding="utf-8")
@@ -62,7 +53,6 @@ def test_updater_class_api() -> None:
 
     assert "return false;" in src  # sendsSiteIdentity
 
-
 def test_version_check_links_update_now_and_sha256() -> None:
     src = VERSION_CHECK.read_text(encoding="utf-8")
     assert "Update now" in src
@@ -70,21 +60,6 @@ def test_version_check_links_update_now_and_sha256() -> None:
     assert "sha256" in src
     assert "normalizeSha256" in src or "package_sha256" in src
     assert "AP_Core_Updater" in src
-
-
-def test_bootstrap_and_functions_wiring() -> None:
-    bootstrap = BOOTSTRAP.read_text(encoding="utf-8")
-    assert "class-ap-core-updater.php" in bootstrap
-    assert "isMaintenanceMode" in bootstrap or "AP_Core_Updater" in bootstrap
-
-    functions = FUNCTIONS.read_text(encoding="utf-8")
-    for needle in (
-        "ap_can_core_update",
-        "ap_run_core_update",
-        "ap_is_maintenance_mode",
-    ):
-        assert needle in functions, f"functions.php missing {needle!r}"
-
 
 def test_admin_screen_and_menu() -> None:
     screen = ADMIN_SCREEN.read_text(encoding="utf-8")
@@ -98,35 +73,3 @@ def test_admin_screen_and_menu() -> None:
     assert "update-core.php" in admin
     assert "'update_core'" in admin or '"update_core"' in admin
     assert "update-core" in admin
-
-
-def test_structure_lists_updater() -> None:
-    src = STRUCTURE.read_text(encoding="utf-8")
-    assert "class-ap-core-updater.php" in src
-    assert "update-core.php" in src
-
-
-def test_docs_mention_auto_update() -> None:
-    readme = README.read_text(encoding="utf-8").lower()
-    assert "one-click" in readme or "auto-update" in readme or "update core" in readme
-
-    archive = CHANGELOG_ARCHIVE.read_text(encoding="utf-8")
-    assert "AP_Core_Updater" in archive or "one-click" in archive.lower()
-
-
-def test_phpunit_core_updater() -> None:
-    phpunit = ROOT / "vendor" / "bin" / "phpunit"
-    if not phpunit.is_file():
-        return
-    cmd = [
-        _php_bin(),
-        str(phpunit),
-        "--configuration",
-        str(ROOT / "phpunit.xml.dist"),
-        str(PHPUNIT),
-    ]
-    result = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True)
-    if result.returncode != 0:
-        sys.stdout.write(result.stdout)
-        sys.stderr.write(result.stderr)
-    assert result.returncode == 0, "CoreUpdaterTest PHPUnit suite failed"

@@ -18,15 +18,8 @@ CLI = ROOT / "ap-cli"
 CLI_CLASS = ROOT / "ap-includes" / "class-ap-cli.php"
 BOOTSTRAP = ROOT / "ap-includes" / "bootstrap.php"
 
-
 def _php_bin() -> str:
     return shutil.which("php") or "php"
-
-
-def test_cli_tool_files_exist() -> None:
-    assert CLI.is_file(), "Missing ap-cli entry script"
-    assert CLI_CLASS.is_file(), "Missing class-ap-cli.php"
-
 
 def test_cli_class_defines_expected_api() -> None:
     src = CLI_CLASS.read_text(encoding="utf-8")
@@ -51,20 +44,12 @@ def test_cli_class_defines_expected_api() -> None:
     assert "readLocalBodyFile" in src
     assert "remote URLs" in src or "stream wrappers" in src
 
-
 def test_entry_script_is_cli() -> None:
     src = CLI.read_text(encoding="utf-8")
     assert src.startswith("#!/usr/bin/env php")
     assert "AP_CLI" in src
     assert "AP_Cli::runFromArgv" in src
     assert "PHP_SAPI" in src
-
-
-def test_bootstrap_respects_cli_flags() -> None:
-    src = BOOTSTRAP.read_text(encoding="utf-8")
-    assert "AP_CLI_SKIP_PLUGINS" in src
-    assert "AP_CLI" in src
-
 
 def test_cli_help_exit_zero() -> None:
     proc = subprocess.run(
@@ -81,7 +66,6 @@ def test_cli_help_exit_zero() -> None:
     assert "option" in combined
     assert "db" in combined
 
-
 def test_cli_version() -> None:
     proc = subprocess.run(
         [_php_bin(), str(CLI), "version"],
@@ -93,7 +77,6 @@ def test_cli_version() -> None:
     assert proc.returncode == 0
     assert "AgoraPress" in proc.stdout
     assert "PHP" in proc.stdout
-
 
 def test_cli_info() -> None:
     proc = subprocess.run(
@@ -107,7 +90,6 @@ def test_cli_info() -> None:
     assert "php:" in proc.stdout
     assert "installed:" in proc.stdout
 
-
 def test_cli_unknown_command() -> None:
     proc = subprocess.run(
         [_php_bin(), str(CLI), "definitely-not-a-command"],
@@ -118,7 +100,6 @@ def test_cli_unknown_command() -> None:
     )
     assert proc.returncode == 1
     assert "Unknown command" in (proc.stdout + proc.stderr)
-
 
 def test_cli_plugin_list_not_installed() -> None:
     if (ROOT / "ap-config.php").is_file():
@@ -133,7 +114,6 @@ def test_cli_plugin_list_not_installed() -> None:
     assert proc.returncode == 3
     assert "not installed" in (proc.stdout + proc.stderr).lower()
 
-
 def test_cli_invalid_path(tmp_path: Path) -> None:
     proc = subprocess.run(
         [_php_bin(), str(CLI), f"--path={tmp_path}", "plugin", "list"],
@@ -144,7 +124,6 @@ def test_cli_invalid_path(tmp_path: Path) -> None:
     )
     assert proc.returncode == 2
     assert "bootstrap" in (proc.stdout + proc.stderr).lower()
-
 
 def test_cli_help_plugin() -> None:
     proc = subprocess.run(
@@ -157,7 +136,6 @@ def test_cli_help_plugin() -> None:
     assert proc.returncode == 0
     assert "plugin" in proc.stdout.lower()
     assert "activate" in proc.stdout.lower()
-
 
 def test_cli_help_post() -> None:
     proc = subprocess.run(
@@ -175,7 +153,6 @@ def test_cli_help_post() -> None:
     assert "update" in combined
     assert "author" in combined
 
-
 def test_cli_help_lists_post_command() -> None:
     proc = subprocess.run(
         [_php_bin(), str(CLI), "--help"],
@@ -186,7 +163,6 @@ def test_cli_help_lists_post_command() -> None:
     )
     assert proc.returncode == 0
     assert "post" in (proc.stdout + proc.stderr)
-
 
 def test_cli_post_not_installed() -> None:
     if (ROOT / "ap-config.php").is_file():

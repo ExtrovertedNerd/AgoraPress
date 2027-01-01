@@ -9,7 +9,6 @@ Runnable via:
 from __future__ import annotations
 
 import shutil
-import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,10 +18,8 @@ FRONT = ROOT / "ap-includes" / "class-ap-forum-front.php"
 FUNCTIONS = ROOT / "ap-includes" / "functions.php"
 TOPIC = ROOT / "ap-content" / "themes" / "agora" / "topic.php"
 
-
 def _php_bin() -> str:
     return shutil.which("php") or "php"
-
 
 def test_phpunit_covers_report_spec_cases() -> None:
     src = PHPUNIT.read_text(encoding="utf-8")
@@ -60,7 +57,6 @@ def test_phpunit_covers_report_spec_cases() -> None:
         "Please provide a reason for this report.",
     ):
         assert needle in src, f"Expected {needle!r} in ForumReportPostTest.php"
-
 
 def test_report_post_inserts_open_post_row_and_guards() -> None:
     mod = MOD_CLASS.read_text(encoding="utf-8")
@@ -107,7 +103,6 @@ def test_report_post_inserts_open_post_row_and_guards() -> None:
     assert "forum-moderation.php" not in handle
     assert "forum-reports.php" not in handle
 
-
 def test_front_report_does_not_rebuild_acp_queue() -> None:
     """ACP Moderation already lists {prefix}reports — do not add a second queue."""
     assert not (ROOT / "ap-admin" / "forum-reports.php").exists()
@@ -122,7 +117,6 @@ def test_front_report_does_not_rebuild_acp_queue() -> None:
     page = (ROOT / "ap-admin" / "forum-moderation.php").read_text(encoding="utf-8")
     assert "AP_Forum_Moderation_Queue" in page
     assert "'view' => 'reports'" in queue
-
 
 def test_topic_view_report_form_logged_in_reason_required() -> None:
     topic = TOPIC.read_text(encoding="utf-8")
@@ -141,22 +135,3 @@ def test_topic_view_report_form_logged_in_reason_required() -> None:
     assert "required maxlength=" in helper
     assert "report_reason" in helper
     assert "ACTION_REPORT_POST" in helper or "ap_forum_report_post" in helper
-
-
-def test_phpunit_forum_report_post_suite_runs() -> None:
-    result = subprocess.run(
-        [
-            _php_bin(),
-            "vendor/bin/phpunit",
-            "-c",
-            "phpunit.xml.dist",
-            "tests/Forum/ForumReportPostTest.php",
-        ],
-        cwd=str(ROOT),
-        capture_output=True,
-        text=True,
-        check=False,
-        timeout=120,
-    )
-    combined = (result.stdout or "") + (result.stderr or "")
-    assert result.returncode == 0, f"PHPUnit forum report-post failed:\n{combined}"

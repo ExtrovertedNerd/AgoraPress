@@ -31,14 +31,8 @@ SCHEMA_DOC = ROOT / "docs" / "schema.md"
 STRUCTURE = ROOT / "tests" / "Structure" / "assert-structure.php"
 PHPUNIT = ROOT / "tests" / "Database" / "ActivityLogMigrationTest.php"
 
-
 def _php_bin() -> str:
     return shutil.which("php") or "php"
-
-
-def test_migration_file_exists() -> None:
-    assert (MIGRATIONS / "0014_activity_log.php").is_file()
-
 
 def test_db_version_includes_activity_log() -> None:
     src = VERSION.read_text(encoding="utf-8")
@@ -48,7 +42,6 @@ def test_db_version_includes_activity_log() -> None:
     assert "Version 14" in src
     assert "activity_log" in src
     assert "The password is not stored" in src
-
 
 def test_base_tables_class_and_docs() -> None:
     load = LOAD_CONFIG.read_text(encoding="utf-8")
@@ -85,7 +78,6 @@ def test_base_tables_class_and_docs() -> None:
     assert "AP_Activity_Log::FIELD_PASSWORD" in edit
     assert "AP_Activity_Log::FIELD_EMAIL" in edit
     assert "The password and the new address are not stored." in edit
-
 
 def test_record_stores_field_name_never_the_secret() -> None:
     php = textwrap.dedent(
@@ -234,25 +226,3 @@ def test_record_stores_field_name_never_the_secret() -> None:
     combined = (result.stdout or "") + (result.stderr or "")
     assert result.returncode == 0, f"activity_log smoke failed:\n{combined}"
     assert "activity_log_ok" in (result.stdout or "")
-
-
-def test_phpunit_activity_log_migration_suite_runs() -> None:
-    phpunit = ROOT / "vendor" / "bin" / "phpunit"
-    if not phpunit.is_file():
-        return
-    result = subprocess.run(
-        [
-            _php_bin(),
-            str(phpunit),
-            "--configuration",
-            str(ROOT / "phpunit.xml.dist"),
-            str(PHPUNIT),
-        ],
-        cwd=str(ROOT),
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    combined = (result.stdout or "") + (result.stderr or "")
-    assert result.returncode == 0, f"phpunit activity log failed:\n{combined}"
-    assert PHPUNIT.is_file()

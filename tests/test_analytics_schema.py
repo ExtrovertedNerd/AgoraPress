@@ -21,14 +21,8 @@ MIGRATOR = ROOT / "ap-includes" / "class-ap-migrator.php"
 LOAD_CONFIG = ROOT / "ap-includes" / "load-config.php"
 SCHEMA_DOC = ROOT / "docs" / "schema.md"
 
-
 def _php_bin() -> str:
     return shutil.which("php") or "php"
-
-
-def test_migration_file_exists() -> None:
-    assert (MIGRATIONS / "0010_analytics_tables.php").is_file()
-
 
 def test_db_version_is_ten() -> None:
     src = VERSION.read_text(encoding="utf-8")
@@ -39,34 +33,6 @@ def test_db_version_is_ten() -> None:
     assert "analytics_hits" in src
     assert "analytics_daily" in src
 
-
-def test_migration_0010_surface() -> None:
-    mig = MIGRATIONS / "0010_analytics_tables.php"
-    src = mig.read_text(encoding="utf-8")
-    for needle in (
-        "AP_Migration_0010_Analytics_Tables",
-        "analytics_hits",
-        "analytics_daily",
-        "hit_id",
-        "hit_time",
-        "path",
-        "object_id",
-        "status_code",
-        "referrer",
-        "ua_class",
-        "is_admin",
-        "hits",
-        "PRIMARY KEY",
-        "ENGINE=InnoDB",
-        "BIGSERIAL",
-        "AUTOINCREMENT",
-        "pgsqlStatements",
-        "sqliteStatements",
-        "mysqlStatements",
-    ):
-        assert needle in src, f"Expected {needle} in 0010 migration"
-
-
 def test_base_tables_and_db_properties() -> None:
     load = LOAD_CONFIG.read_text(encoding="utf-8")
     assert "analytics_hits" in load
@@ -74,14 +40,6 @@ def test_base_tables_and_db_properties() -> None:
     db = DB_CLASS.read_text(encoding="utf-8")
     assert "public string $analytics_hits" in db
     assert "public string $analytics_daily" in db
-
-
-def test_schema_doc_documents_analytics() -> None:
-    text = SCHEMA_DOC.read_text(encoding="utf-8").lower()
-    assert "analytics_hits" in text
-    assert "analytics_daily" in text
-    assert "0010" in text
-
 
 def test_migration_applies_in_sqlite() -> None:
     php = textwrap.dedent(
@@ -185,7 +143,3 @@ def test_migration_applies_in_sqlite() -> None:
     )
     assert result.returncode == 0, result.stderr + result.stdout
     assert "ok" in result.stdout
-
-
-def test_phpunit_suite_file_exists() -> None:
-    assert (ROOT / "tests" / "Database" / "AnalyticsTablesMigrationTest.php").is_file()

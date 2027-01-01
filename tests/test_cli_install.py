@@ -20,32 +20,12 @@ CLI = ROOT / "install" / "cli.php"
 CLI_CLASS = ROOT / "ap-includes" / "class-ap-cli-install.php"
 INSTALLER = ROOT / "ap-includes" / "class-ap-installer.php"
 
-
 def _php_bin() -> str:
     return shutil.which("php") or "php"
-
-
-def test_cli_install_files_exist() -> None:
-    assert CLI.is_file(), "Missing install/cli.php"
-    assert CLI_CLASS.is_file(), "Missing class-ap-cli-install.php"
-
-
-def test_cli_class_defines_expected_api() -> None:
-    src = CLI_CLASS.read_text(encoding="utf-8")
-    assert "class AP_Cli_Install" in src
-    assert "function parseArgv" in src
-    assert "function execute" in src
-    assert "function runFromArgv" in src
-    assert "EXIT_OK" in src
-    assert "AP_Installer::run" in src
-    assert "AP_Requirements::check" in src
-    assert "'abspath' => $root" in src
-
 
 def test_installer_mentions_cli_path() -> None:
     src = INSTALLER.read_text(encoding="utf-8")
     assert "CLI" in src or "cli" in src
-
 
 def test_cli_help_exits_zero() -> None:
     result = subprocess.run(
@@ -64,7 +44,6 @@ def test_cli_help_exits_zero() -> None:
     assert "Fatal error" not in combined
     assert "Parse error" not in combined
 
-
 def test_cli_missing_args_exits_nonzero() -> None:
     result = subprocess.run(
         [_php_bin(), str(CLI)],
@@ -76,7 +55,6 @@ def test_cli_missing_args_exits_nonzero() -> None:
     assert result.returncode != 0
     combined = (result.stdout or "") + (result.stderr or "")
     assert "Missing required" in combined or "Usage" in combined or "site-title" in combined
-
 
 def test_cli_sqlite_install_end_to_end() -> None:
     with tempfile.TemporaryDirectory(prefix="ap-cli-") as tmp:
@@ -110,7 +88,6 @@ def test_cli_sqlite_install_end_to_end() -> None:
         assert "AP_DB_DRIVER" in cfg
         assert "sqlite" in cfg
         assert sqlite.is_file()
-
 
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-v"]))

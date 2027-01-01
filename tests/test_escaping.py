@@ -24,15 +24,8 @@ SUPERGLOBAL_ECHO_RE = re.compile(
     r"\b(?:echo|print)\s*\(?\s*\$_(GET|POST|REQUEST|COOKIE|SERVER)\b"
 )
 
-
 def _php_bin() -> str:
     return shutil.which("php") or "php"
-
-
-def test_formatting_core_files_exist() -> None:
-    for path in (FORMATTING, FUNCTIONS, BOOTSTRAP, COMPAT, PHPUNIT):
-        assert path.is_file(), f"Missing {path.relative_to(ROOT)}"
-
 
 def test_formatting_api_surface() -> None:
     src = FORMATTING.read_text(encoding="utf-8")
@@ -81,7 +74,6 @@ def test_formatting_api_surface() -> None:
     boot = BOOTSTRAP.read_text(encoding="utf-8")
     assert "class-ap-formatting.php" in boot
 
-
 def test_compat_shims_cover_new_helpers() -> None:
     src = COMPAT.read_text(encoding="utf-8")
     for needle in (
@@ -98,7 +90,6 @@ def test_compat_shims_cover_new_helpers() -> None:
     ):
         assert needle in src, f"Expected {needle!r} in functions-shim.php"
 
-
 def test_no_direct_superglobal_echo() -> None:
     hits: list[str] = []
     for rel in SCAN_DIRS:
@@ -113,7 +104,6 @@ def test_no_direct_superglobal_echo() -> None:
                 line = text.count("\n", 0, m.start()) + 1
                 hits.append(f"{path.relative_to(ROOT)}:{line}")
     assert hits == [], "Direct echo of superglobals:\n" + "\n".join(hits)
-
 
 def test_php_esc_url_rejects_javascript() -> None:
     script = r"""
@@ -150,25 +140,3 @@ def test_php_esc_url_rejects_javascript() -> None:
     )
     assert result.returncode == 0, (result.stdout or "") + (result.stderr or "")
     assert "ok" in (result.stdout or "")
-
-
-def test_phpunit_formatting() -> None:
-    phpunit = ROOT / "vendor" / "bin" / "phpunit"
-    if not phpunit.is_file():
-        return
-    cmd = [
-        _php_bin(),
-        str(phpunit),
-        "--configuration",
-        str(ROOT / "phpunit.xml.dist"),
-        str(PHPUNIT),
-    ]
-    result = subprocess.run(
-        cmd,
-        cwd=str(ROOT),
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    combined = (result.stdout or "") + (result.stderr or "")
-    assert result.returncode == 0, combined

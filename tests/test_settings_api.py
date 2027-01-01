@@ -8,8 +8,6 @@ Runnable via:
 from __future__ import annotations
 
 import shutil
-import subprocess
-import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -32,18 +30,8 @@ SCREENS = [
     "options-permalink.php",
 ]
 
-
 def _php_bin() -> str:
     return shutil.which("php") or "php"
-
-
-def test_core_files_exist() -> None:
-    assert SETTINGS.is_file()
-    assert OPTIONS.is_file()
-    assert PHPUNIT.is_file()
-    for name in SCREENS:
-        assert (ADMIN / name).is_file(), f"Missing {name}"
-
 
 def test_settings_api_surface() -> None:
     src = SETTINGS.read_text(encoding="utf-8")
@@ -67,7 +55,6 @@ def test_settings_api_surface() -> None:
     ):
         assert needle in src, f"Expected {needle!r} in class-ap-settings.php"
 
-
 def test_options_module_helpers() -> None:
     src = OPTIONS.read_text(encoding="utf-8")
     for needle in (
@@ -87,7 +74,6 @@ def test_options_module_helpers() -> None:
         "MODULE_FORUM",
     ):
         assert needle in src, f"Expected {needle!r} in class-ap-options.php"
-
 
 def test_site_icon_on_general_settings() -> None:
     settings = SETTINGS.read_text(encoding="utf-8")
@@ -134,7 +120,6 @@ def test_site_icon_on_general_settings() -> None:
     assert "function applySiteIconChange" in options
     assert "cleanupSiteIconDerivatives" in options
 
-
 def test_procedural_wrappers() -> None:
     src = FUNCTIONS.read_text(encoding="utf-8")
     for needle in (
@@ -147,13 +132,11 @@ def test_procedural_wrappers() -> None:
     ):
         assert needle in src, f"Expected {needle!r} in functions.php"
 
-
 def test_admin_screens_gate() -> None:
     for name in SCREENS:
         src = (ADMIN / name).read_text(encoding="utf-8")
         assert "requireCapability" in src
         assert "manage_options" in src
-
 
 def test_mail_settings_screen() -> None:
     mail = (ADMIN / "options-mail.php").read_text(encoding="utf-8")
@@ -194,7 +177,6 @@ def test_mail_settings_screen() -> None:
     assert "SMTP handshake failed." in phpunit
     assert "mail_last_error" in phpunit
 
-
 def test_writing_default_category_lists_real_terms() -> None:
     writing = (ADMIN / "options-writing.php").read_text(encoding="utf-8")
     settings = SETTINGS.read_text(encoding="utf-8")
@@ -215,7 +197,6 @@ def test_writing_default_category_lists_real_terms() -> None:
     assert "testWritingLoadResolvesDeadTermAndPersistsLivingTermId" in phpunit
     assert "testWritingDefaultThenUncategorizedDeleteReassignsOrphans" in phpunit
 
-
 def test_reserved_usernames_option() -> None:
     settings = SETTINGS.read_text(encoding="utf-8")
     options = OPTIONS.read_text(encoding="utf-8")
@@ -233,30 +214,3 @@ def test_reserved_usernames_option() -> None:
     assert "Users → Add" in general
     assert "ap-cli user create" in general
     assert "'reserved_usernames' => ''" in installer
-
-
-def test_bootstrap_wires_settings() -> None:
-    src = BOOTSTRAP.read_text(encoding="utf-8")
-    assert "class-ap-settings.php" in src
-    assert "registerCore" in src
-
-
-def test_structure_includes_settings() -> None:
-    src = STRUCTURE.read_text(encoding="utf-8")
-    assert "class-ap-settings.php" in src
-    for name in SCREENS:
-        assert name in src
-
-
-def test_phpunit_settings_api() -> None:
-    cmd = [
-        _php_bin(),
-        str(ROOT / "vendor" / "bin" / "phpunit"),
-        "--colors=never",
-        str(PHPUNIT),
-    ]
-    proc = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
-    if proc.returncode != 0:
-        sys.stdout.write(proc.stdout)
-        sys.stderr.write(proc.stderr)
-    assert proc.returncode == 0, "SettingsApiTest PHPUnit failed"

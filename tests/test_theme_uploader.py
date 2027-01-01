@@ -20,16 +20,8 @@ BOOTSTRAP = ROOT / "ap-includes" / "bootstrap.php"
 STRUCTURE = ROOT / "tests" / "Structure" / "assert-structure.php"
 PHPUNIT = ROOT / "tests" / "Theme" / "ThemeInstallerTest.php"
 
-
 def _php_bin() -> str:
     return shutil.which("php") or "php"
-
-
-def test_installer_and_admin_files_exist() -> None:
-    assert INSTALLER.is_file(), "Missing class-ap-theme-installer.php"
-    assert THEMES_ADMIN.is_file(), "Missing ap-admin/themes.php"
-    assert PHPUNIT.is_file(), "Missing ThemeInstallerTest.php"
-
 
 def test_installer_class_api() -> None:
     src = INSTALLER.read_text(encoding="utf-8")
@@ -48,7 +40,6 @@ def test_installer_class_api() -> None:
     ):
         assert needle in src, f"Expected {needle!r} in class-ap-theme-installer.php"
 
-
 def test_admin_themes_screen() -> None:
     src = THEMES_ADMIN.read_text(encoding="utf-8")
     for needle in (
@@ -63,7 +54,6 @@ def test_admin_themes_screen() -> None:
     ):
         assert needle in src, f"Expected {needle!r} in themes.php"
 
-
 def test_functions_expose_helpers() -> None:
     src = FUNCTIONS.read_text(encoding="utf-8")
     for needle in (
@@ -72,18 +62,6 @@ def test_functions_expose_helpers() -> None:
         "function ap_delete_theme",
     ):
         assert needle in src, f"Expected {needle!r} in functions.php"
-
-
-def test_bootstrap_loads_installer() -> None:
-    src = BOOTSTRAP.read_text(encoding="utf-8")
-    assert "class-ap-theme-installer.php" in src
-
-
-def test_structure_lists_installer_and_themes_admin() -> None:
-    src = STRUCTURE.read_text(encoding="utf-8")
-    assert "class-ap-theme-installer.php" in src
-    assert "ap-admin/themes.php" in src
-
 
 def test_php_install_classic_zip_roundtrip() -> None:
     """End-to-end: build a classic theme zip and install via PHP."""

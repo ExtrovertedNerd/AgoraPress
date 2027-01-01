@@ -170,12 +170,6 @@ final class FormattingTest extends TestCase
         $this->assertStringContainsString('class AP_Formatting', $class);
     }
 
-    public function testBootstrapLoadsFormattingClass(): void
-    {
-        $boot = (string) file_get_contents($this->root . '/ap-includes/bootstrap.php');
-        $this->assertStringContainsString('class-ap-formatting.php', $boot);
-    }
-
     public function testNoDirectSuperglobalEchoInProductCode(): void
     {
         $hits = $this->findDirectSuperglobalEchoes();

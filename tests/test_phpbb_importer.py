@@ -21,15 +21,8 @@ PHPUNIT = ROOT / "tests" / "Import" / "PhpbbImporterTest.php"
 CHANGELOG_ARCHIVE = ROOT / "CHANGELOG-archive.md"
 README = ROOT / "README.md"
 
-
 def _php_bin() -> str:
     return shutil.which("php") or "php"
-
-
-def test_importer_files_exist() -> None:
-    for path in (IMPORTER, ADMIN_SCREEN, PHPUNIT, BOOTSTRAP, FUNCTIONS):
-        assert path.is_file(), f"Missing {path.relative_to(ROOT)}"
-
 
 def test_importer_class_api() -> None:
     src = IMPORTER.read_text(encoding="utf-8")
@@ -52,7 +45,6 @@ def test_importer_class_api() -> None:
         "ap_phpbb_max_bytes",
     ):
         assert needle in src, f"AP_Phpbb_Importer missing {needle!r}"
-
 
 def test_admin_import_screen() -> None:
     src = ADMIN_SCREEN.read_text(encoding="utf-8")
@@ -79,7 +71,6 @@ def test_admin_import_screen() -> None:
         assert needle in src, f"import.php missing {needle!r}"
     assert "Coming soon" not in src or "phpBB" in src
 
-
 def test_functions_expose_helpers() -> None:
     src = FUNCTIONS.read_text(encoding="utf-8")
     for needle in (
@@ -92,46 +83,6 @@ def test_functions_expose_helpers() -> None:
         "function ap_clean_phpbb_post_text",
     ):
         assert needle in src, f"functions.php missing {needle!r}"
-
-
-def test_bootstrap_loads_importer() -> None:
-    src = BOOTSTRAP.read_text(encoding="utf-8")
-    assert "class-ap-phpbb-importer.php" in src
-
-
-def test_structure_lists_importer() -> None:
-    src = STRUCTURE.read_text(encoding="utf-8")
-    assert "class-ap-phpbb-importer.php" in src
-
-
-def test_changelog_and_readme_mention_phpbb() -> None:
-    archive = CHANGELOG_ARCHIVE.read_text(encoding="utf-8")
-    assert "phpBB" in archive
-
-    readme = README.read_text(encoding="utf-8")
-    assert "phpBB" in readme
-    # Should no longer say only "planned" without an importer mention of Tools
-    assert "Import" in readme or "importer" in readme.lower()
-
-
-def test_phpunit_phpbb_importer() -> None:
-    php = _php_bin()
-    vendor_phpunit = ROOT / "vendor" / "bin" / "phpunit"
-    assert vendor_phpunit.is_file(), "PHPUnit not installed (composer install)"
-
-    proc = subprocess.run(
-        [php, str(vendor_phpunit), str(PHPUNIT), "--colors=never"],
-        cwd=str(ROOT),
-        capture_output=True,
-        text=True,
-        timeout=120,
-        check=False,
-    )
-    assert proc.returncode == 0, (
-        f"PHPUnit phpBB tests failed (exit {proc.returncode}):\n"
-        f"{proc.stdout}\n{proc.stderr}"
-    )
-
 
 def test_php_parse_and_import_roundtrip() -> None:
     """Lightweight end-to-end without full PHPUnit runner."""

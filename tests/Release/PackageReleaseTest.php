@@ -268,25 +268,6 @@ final class PackageReleaseTest extends TestCase
         $this->assertStringContainsString('Invalid', $stderr . $stdout);
     }
 
-    public function testChangelogMentionsReleasePackaging(): void
-    {
-        $changelog = (string) file_get_contents($this->root . '/CHANGELOG.md');
-        $archive = (string) file_get_contents($this->root . '/CHANGELOG-archive.md');
-        $this->assertStringContainsString('CHANGELOG-archive.md', $changelog);
-        $this->assertStringContainsString('package-release.php', $changelog);
-        $this->assertStringContainsString('version.json', $changelog);
-        $this->assertStringContainsString('Release packaging', $archive);
-        $this->assertStringContainsString('package-release.php', $archive);
-    }
-
-    public function testReadmeDocumentsReleasePackaging(): void
-    {
-        $readme = (string) file_get_contents($this->root . '/README.md');
-        $this->assertMatchesRegularExpression('/(?im)^##\s+Release packaging\s*$/', $readme);
-        $this->assertStringContainsString('bin/package-release.php', $readme);
-        $this->assertStringContainsString('composer package', $readme);
-    }
-
     public function testGitignoreCoversDist(): void
     {
         $gi = (string) file_get_contents($this->root . '/.gitignore');

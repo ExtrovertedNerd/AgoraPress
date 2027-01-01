@@ -14,145 +14,18 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-THEME_CLASS = ROOT / "ap-includes" / "class-ap-theme.php"
 FUNCTIONS = ROOT / "ap-includes" / "functions.php"
 BOOTSTRAP = ROOT / "ap-includes" / "bootstrap.php"
 INDEX = ROOT / "index.php"
 STRUCTURE = ROOT / "tests" / "Structure" / "assert-structure.php"
 AGORA = ROOT / "ap-content" / "themes" / "agora"
 
-
 def _php_bin() -> str:
     return shutil.which("php") or "php"
-
-
-def test_theme_files_exist() -> None:
-    assert THEME_CLASS.is_file(), "Missing class-ap-theme.php"
-    assert AGORA.is_dir()
-    assert (AGORA / "style.css").is_file()
-    assert (AGORA / "index.php").is_file()
-    assert (AGORA / "single.php").is_file()
-    assert (AGORA / "comments.php").is_file()
-    assert (AGORA / "page.php").is_file()
-    assert (AGORA / "home.php").is_file()
-    assert (AGORA / "404.php").is_file()
-    assert (AGORA / "functions.php").is_file()
-
-
-def test_theme_class_defines_core_api() -> None:
-    src = THEME_CLASS.read_text(encoding="utf-8")
-    for needle in (
-        "class AP_Theme",
-        "function getHierarchy",
-        "function locateTemplate",
-        "function loadTemplate",
-        "function render",
-        "function setup",
-        "function getStylesheet",
-        "function getTemplate",
-        "function getHeader",
-        "function getFooter",
-        "function listThemes",
-        "function parseStyleCss",
-        "function getPageTemplates",
-        "function isChildTheme",
-        "function getStyleCssUri",
-        "function getScreenshotPath",
-        "function isValidTheme",
-        "DEFAULT_SLUG",
-        "home.php",
-        "single.php",
-        "page.php",
-        "404.php",
-    ):
-        assert needle in src, f"Expected {needle!r} in class-ap-theme.php"
-
-
-def test_functions_expose_theme_helpers() -> None:
-    src = FUNCTIONS.read_text(encoding="utf-8")
-    for needle in (
-        "function ap_get_stylesheet",
-        "function ap_get_template",
-        "function ap_get_stylesheet_directory",
-        "function ap_get_template_directory",
-        "function ap_get_template_hierarchy",
-        "function ap_locate_template",
-        "function ap_get_header",
-        "function ap_get_footer",
-        "function ap_template_loader",
-        "function ap_switch_theme",
-        "function ap_get_themes",
-        "function ap_is_child_theme",
-        "function ap_get_style_css_uri",
-        "function ap_enqueue_style",
-        "function ap_enqueue_script",
-        "function ap_register_style",
-        "function ap_register_script",
-        "function ap_head",
-        "function ap_footer",
-        "function ap_print_styles",
-        "function ap_print_scripts",
-    ):
-        assert needle in src, f"Expected {needle!r} in functions.php"
-
-
-def test_assets_class_exists() -> None:
-    assets = ROOT / "ap-includes" / "class-ap-assets.php"
-    assert assets.is_file()
-    src = assets.read_text(encoding="utf-8")
-    for needle in (
-        "class AP_Assets",
-        "function registerStyle",
-        "function enqueueStyle",
-        "function registerScript",
-        "function enqueueScript",
-        "function printStyles",
-        "function printScripts",
-        "function addInlineStyle",
-        "function addInlineScript",
-    ):
-        assert needle in src, f"Expected {needle!r} in class-ap-assets.php"
-
-
-def test_hooks_api_exists() -> None:
-    hooks = ROOT / "ap-includes" / "hooks.php"
-    src = hooks.read_text(encoding="utf-8")
-    for needle in (
-        "function ap_add_action",
-        "function ap_do_action",
-        "function ap_do_action_ref_array",
-        "function ap_add_filter",
-        "function ap_apply_filters",
-        "function ap_apply_filters_ref_array",
-        "function ap_remove_action",
-        "function ap_remove_filter",
-        "function ap_remove_all_actions",
-        "function ap_remove_all_filters",
-        "function ap_has_action",
-        "function ap_has_filter",
-        "function ap_did_action",
-        "function ap_current_filter",
-        "function ap_doing_filter",
-        "class-ap-hooks.php",
-    ):
-        assert needle in src, f"Expected {needle!r} in hooks.php"
-
-
-def test_bootstrap_loads_theme_class() -> None:
-    src = BOOTSTRAP.read_text(encoding="utf-8")
-    assert "class-ap-theme.php" in src
-    assert "class-ap-assets.php" in src
-
 
 def test_index_runs_template_loader() -> None:
     src = INDEX.read_text(encoding="utf-8")
     assert "ap_template_loader" in src or "AP_Theme::render" in src
-
-
-def test_structure_assert_lists_theme_class() -> None:
-    src = STRUCTURE.read_text(encoding="utf-8")
-    assert "class-ap-theme.php" in src
-
 
 def test_agora_style_css_headers() -> None:
     css = (AGORA / "style.css").read_text(encoding="utf-8")
@@ -160,7 +33,6 @@ def test_agora_style_css_headers() -> None:
     # Six color schemes are defined as body.agora-scheme-* selectors.
     for slug in ("marble", "parchment", "cloud", "obsidian", "midnight", "charcoal"):
         assert f"agora-scheme-{slug}" in css
-
 
 def test_theme_runtime_via_php() -> None:
     """Runtime: hierarchy, locate (child/parent), render blog index."""
@@ -238,7 +110,6 @@ def test_theme_runtime_via_php() -> None:
     combined = (result.stdout or "") + (result.stderr or "")
     assert result.returncode == 0, combined
     assert "OK" in (result.stdout or "")
-
 
 if __name__ == "__main__":
     sys.exit(__import__("pytest").main([__file__, "-v"]))

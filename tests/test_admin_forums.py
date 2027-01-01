@@ -8,8 +8,6 @@ Runnable via:
 from __future__ import annotations
 
 import shutil
-import subprocess
-import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -18,10 +16,8 @@ INCLUDES = ROOT / "ap-includes"
 PHPUNIT = ROOT / "tests" / "Admin" / "AdminForumsTest.php"
 STRUCTURE = ROOT / "tests" / "Structure" / "assert-structure.php"
 
-
 def _php_bin() -> str:
     return shutil.which("php") or "php"
-
 
 def test_admin_forum_files_exist() -> None:
     required = [
@@ -43,7 +39,6 @@ def test_admin_forum_files_exist() -> None:
     ]
     for path in required:
         assert path.is_file(), f"Missing {path.relative_to(ROOT)}"
-
 
 def test_admin_forum_screens_gate_caps_and_module() -> None:
     checks = {
@@ -70,7 +65,6 @@ def test_admin_forum_screens_gate_caps_and_module() -> None:
         "AP_Admin::redirect($frontRedirect)",
     ):
         assert needle in topics_page, f"forum-topics.php missing {needle!r}"
-
 
 def test_admin_forum_classes_define_core_api() -> None:
     list_src = (ADMIN / "includes" / "class-ap-forums-list-table.php").read_text(
@@ -165,7 +159,6 @@ def test_admin_forum_classes_define_core_api() -> None:
     ):
         assert needle in groups_src, f"Expected {needle!r} in forum groups class"
 
-
 def test_admin_menu_and_bootstrap_wire_forums() -> None:
     admin_src = (ADMIN / "includes" / "class-ap-admin.php").read_text(encoding="utf-8")
     for needle in (
@@ -201,7 +194,6 @@ def test_admin_menu_and_bootstrap_wire_forums() -> None:
     ):
         assert needle in boot, f"admin-bootstrap.php missing {needle!r}"
 
-
 def test_options_forums_screen_fields() -> None:
     src = (ADMIN / "options-forums.php").read_text(encoding="utf-8")
     for needle in (
@@ -221,7 +213,6 @@ def test_options_forums_screen_fields() -> None:
     ):
         assert needle in src, f"options-forums.php missing {needle!r}"
 
-
 def test_groups_acp_is_existing_forum_groups_screen() -> None:
     """Groups ACP already exists at forum-groups.php. Do not invent another."""
     screens = sorted(p.name for p in ADMIN.glob("*group*"))
@@ -238,7 +229,6 @@ def test_groups_acp_is_existing_forum_groups_screen() -> None:
     assert "testForumGroupsAcpCreatesHiddenNamedGroupAndAddsMember" in phpunit
     assert "testForumEditThisGroupOnlyPresetListsNamedGroups" in phpunit
 
-
 def test_structure_asserts_forum_admin_files() -> None:
     src = STRUCTURE.read_text(encoding="utf-8")
     for needle in (
@@ -252,30 +242,3 @@ def test_structure_asserts_forum_admin_files() -> None:
         "ap-admin/includes/class-ap-forum-moderation-queue.php",
     ):
         assert needle in src, f"assert-structure.php missing {needle!r}"
-
-
-def test_phpunit_admin_forums_passes() -> None:
-    phpunit = ROOT / "vendor" / "bin" / "phpunit"
-    if not phpunit.is_file():
-        # Fall back to composer script path if vendor layout differs.
-        phpunit = ROOT / "vendor" / "phpunit" / "phpunit" / "phpunit"
-    assert phpunit.is_file() or (ROOT / "vendor" / "bin" / "phpunit").is_file()
-
-    cmd = [
-        _php_bin(),
-        str(ROOT / "vendor" / "bin" / "phpunit"),
-        "--configuration",
-        str(ROOT / "phpunit.xml.dist"),
-        str(PHPUNIT),
-    ]
-    proc = subprocess.run(
-        cmd,
-        cwd=str(ROOT),
-        capture_output=True,
-        text=True,
-        timeout=120,
-    )
-    if proc.returncode != 0:
-        sys.stderr.write(proc.stdout)
-        sys.stderr.write(proc.stderr)
-    assert proc.returncode == 0, "AdminForumsTest PHPUnit suite failed"

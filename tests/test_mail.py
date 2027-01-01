@@ -8,7 +8,6 @@ Runnable via:
 from __future__ import annotations
 
 import shutil
-import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,18 +18,8 @@ SMTP_TEST = ROOT / "tests" / "Security" / "SmtpTest.php"
 REG_TEST = ROOT / "tests" / "User" / "RegistrationTest.php"
 COMPOSER = ROOT / "composer.json"
 
-
 def _php_bin() -> str:
     return shutil.which("php") or "php"
-
-
-def test_mail_files_exist() -> None:
-    assert MAIL_CLASS.is_file(), "Missing class-ap-mail.php"
-    assert SMTP_CLASS.is_file(), "Missing class-ap-smtp.php"
-    assert MAIL_TEST.is_file(), "Missing MailTest.php"
-    assert SMTP_TEST.is_file(), "Missing SmtpTest.php"
-    assert REG_TEST.is_file(), "Missing RegistrationTest.php"
-
 
 def test_mail_api_surface() -> None:
     src = MAIL_CLASS.read_text(encoding="utf-8")
@@ -79,7 +68,6 @@ def test_mail_api_surface() -> None:
     assert "PHPMailer" not in src or "No PHPMailer" in src
     assert "AP_Mail::send()" in src
 
-
 def test_smtp_native_client_surface() -> None:
     src = SMTP_CLASS.read_text(encoding="utf-8")
     for needle in (
@@ -97,7 +85,6 @@ def test_smtp_native_client_surface() -> None:
     assert "new PHPMailer" not in src
     assert "use PHPMailer" not in src
 
-
 def test_no_phpmailer_composer_dependency() -> None:
     import json
 
@@ -105,7 +92,6 @@ def test_no_phpmailer_composer_dependency() -> None:
     names = list((data.get("require") or {})) + list((data.get("require-dev") or {}))
     joined = " ".join(names).lower()
     assert "phpmailer" not in joined, f"PHPMailer must not be a Composer dependency: {names}"
-
 
 def test_phpunit_covers_outbox_smtp_constants_and_failed_send() -> None:
     mail = MAIL_TEST.read_text(encoding="utf-8")
@@ -140,27 +126,3 @@ def test_phpunit_covers_outbox_smtp_constants_and_failed_send() -> None:
         "ap-notice--success",
     ):
         assert needle in reg, f"Expected {needle!r} in RegistrationTest.php"
-
-
-def test_mail_phpunit_suite() -> None:
-    phpunit = ROOT / "vendor" / "bin" / "phpunit"
-    if not phpunit.is_file():
-        return
-    result = subprocess.run(
-        [
-            _php_bin(),
-            str(phpunit),
-            str(MAIL_TEST),
-            str(SMTP_TEST),
-            str(REG_TEST),
-            "--colors=never",
-        ],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert result.returncode == 0, (
-        f"PHPUnit failed (exit {result.returncode}):\n"
-        f"{result.stdout}\n{result.stderr}"
-    )

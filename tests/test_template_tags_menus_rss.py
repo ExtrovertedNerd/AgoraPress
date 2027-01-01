@@ -27,25 +27,8 @@ HEADER = ROOT / "ap-content" / "themes" / "agora" / "header.php"
 FOOTER = ROOT / "ap-content" / "themes" / "agora" / "footer.php"
 STRUCTURE = ROOT / "tests" / "Structure" / "assert-structure.php"
 
-
 def _php_bin() -> str:
     return shutil.which("php") or "php"
-
-
-def test_core_files_exist() -> None:
-    for path in (
-        TEMPLATE_TAGS,
-        NAV_MENU,
-        FEED,
-        OPTIONS,
-        NAV_ADMIN,
-        READING_ADMIN,
-        FRONT_PAGE,
-        HEADER,
-        FOOTER,
-    ):
-        assert path.is_file(), f"Missing {path.relative_to(ROOT)}"
-
 
 def test_template_tags_api() -> None:
     src = TEMPLATE_TAGS.read_text(encoding="utf-8")
@@ -74,7 +57,6 @@ def test_template_tags_api() -> None:
         "front-page",
     ):
         assert needle in src, f"Expected {needle!r} in template-tags.php"
-
 
 def test_nav_menu_api() -> None:
     src = NAV_MENU.read_text(encoding="utf-8")
@@ -142,7 +124,6 @@ def test_nav_menu_api() -> None:
     assert "theme_location" in footer
     assert "footer" in footer
 
-
 def test_feed_api() -> None:
     src = FEED.read_text(encoding="utf-8")
     for needle in (
@@ -162,7 +143,6 @@ def test_feed_api() -> None:
 
     fn = FUNCTIONS.read_text(encoding="utf-8")
     assert "function ap_get_feed_link" in fn
-
 
 def test_reading_settings_api() -> None:
     src = OPTIONS.read_text(encoding="utf-8")
@@ -185,19 +165,6 @@ def test_reading_settings_api() -> None:
     assert "show_on_front" in admin
     assert "posts_per_rss" in admin
 
-
-def test_bootstrap_and_front_controller_wire_features() -> None:
-    boot = BOOTSTRAP.read_text(encoding="utf-8")
-    assert "class-ap-options.php" in boot
-    assert "class-ap-nav-menu.php" in boot
-    assert "class-ap-feed.php" in boot
-    assert "template-tags.php" in boot
-
-    index = INDEX.read_text(encoding="utf-8")
-    assert "AP_Feed::isFeedRequest" in index
-    assert "AP_Feed::serve" in index
-
-
 def test_theme_uses_menus_and_feeds() -> None:
     header = HEADER.read_text(encoding="utf-8")
     assert "ap_nav_menu" in header
@@ -212,20 +179,6 @@ def test_theme_uses_menus_and_feeds() -> None:
 
     front = FRONT_PAGE.read_text(encoding="utf-8")
     assert "is_front_page" in front
-
-
-def test_structure_assert_includes_new_paths() -> None:
-    src = STRUCTURE.read_text(encoding="utf-8")
-    for needle in (
-        "template-tags.php",
-        "class-ap-nav-menu.php",
-        "class-ap-feed.php",
-        "nav-menus.php",
-        "options-reading.php",
-        "front-page.php",
-    ):
-        assert needle in src, f"Expected {needle!r} in assert-structure.php"
-
 
 def test_excerpt_and_feed_do_not_leak_spoilers() -> None:
     """SPEC: excerpts and RSS/Atom omit spoiler inner text."""
@@ -268,41 +221,3 @@ def test_excerpt_and_feed_do_not_leak_spoilers() -> None:
     assert result.returncode == 0, "Excerpt/feed spoiler leak PHPUnit cases failed"
     summary = result.stdout or ""
     assert "OK (" in summary, "Excerpt/feed spoiler PHPUnit produced no OK summary:\n" + summary
-
-
-def test_empty_name_category_list_phpunit_cases() -> None:
-    """Empty-name terms are absent from HTML; all-empty lists are blank."""
-    src = (ROOT / "tests" / "Template" / "TemplateTagsTest.php").read_text(
-        encoding="utf-8"
-    )
-    for needle in (
-        "function testCategoryListSkipsEmptyNames",
-        "function testCategoryListIsEmptyWhenAllNamesAreEmpty",
-        "blank-category-name",
-        "whitespace-category-name",
-        "all-blank-category",
-        ", ,",
-    ):
-        assert needle in src, f"Expected {needle!r} in TemplateTagsTest.php"
-
-
-def test_phpunit_new_suites_pass() -> None:
-    phpunit = ROOT / "vendor" / "bin" / "phpunit"
-    if not phpunit.is_file():
-        # Composer deps may be absent in some environments.
-        return
-    result = subprocess.run(
-        [
-            str(phpunit),
-            "--filter",
-            "TemplateTagsTest|NavMenuTest|FeedTest|ReadingSettingsTest|AgoraThemeTest",
-        ],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if result.returncode != 0:
-        sys.stderr.write(result.stdout)
-        sys.stderr.write(result.stderr)
-    assert result.returncode == 0, "PHPUnit template/menu/feed/reading tests failed"

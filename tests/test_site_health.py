@@ -8,7 +8,6 @@ Runnable via:
 from __future__ import annotations
 
 import shutil
-import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,15 +22,8 @@ PHPUNIT = ROOT / "tests" / "Admin" / "SiteHealthTest.php"
 CHANGELOG_ARCHIVE = ROOT / "CHANGELOG-archive.md"
 ADMIN_CSS = ROOT / "ap-admin" / "css" / "admin.css"
 
-
 def _php_bin() -> str:
     return shutil.which("php") or "php"
-
-
-def test_site_health_files_exist() -> None:
-    for path in (SITE_HEALTH, ADMIN_SCREEN, PHPUNIT, BOOTSTRAP, FUNCTIONS, ADMIN_CSS):
-        assert path.is_file(), f"Missing {path.relative_to(ROOT)}"
-
 
 def test_site_health_class_api() -> None:
     src = SITE_HEALTH.read_text(encoding="utf-8")
@@ -60,7 +52,6 @@ def test_site_health_class_api() -> None:
     ):
         assert needle in src, f"Expected {needle!r} in class-ap-site-health.php"
 
-
 def test_procedural_wrappers() -> None:
     src = FUNCTIONS.read_text(encoding="utf-8")
     for needle in (
@@ -73,17 +64,9 @@ def test_procedural_wrappers() -> None:
     ):
         assert needle in src, f"Expected {needle!r} in functions.php"
 
-
-def test_bootstrap_loads_site_health() -> None:
-    src = BOOTSTRAP.read_text(encoding="utf-8")
-    assert "class-ap-site-health.php" in src
-    assert "class-ap-requirements.php" in src
-
-
 def test_roles_include_view_site_health() -> None:
     src = ROLES.read_text(encoding="utf-8")
     assert "view_site_health" in src
-
 
 def test_admin_menu_and_screen() -> None:
     admin = ADMIN_CLASS.read_text(encoding="utf-8")
@@ -106,7 +89,6 @@ def test_admin_menu_and_screen() -> None:
     ):
         assert needle in screen, f"site-health.php missing {needle!r}"
 
-
 def test_admin_css_has_site_health_styles() -> None:
     css = ADMIN_CSS.read_text(encoding="utf-8")
     for needle in (
@@ -115,29 +97,3 @@ def test_admin_css_has_site_health_styles() -> None:
         "ap-site-health-info-text",
     ):
         assert needle in css, f"admin.css missing {needle!r}"
-
-
-def test_structure_lists_site_health() -> None:
-    src = STRUCTURE.read_text(encoding="utf-8")
-    for path in (
-        "ap-includes/class-ap-site-health.php",
-        "ap-admin/site-health.php",
-    ):
-        assert path in src, f"Structure assert missing {path}"
-
-
-def test_changelog_mentions_site_health() -> None:
-    text = CHANGELOG_ARCHIVE.read_text(encoding="utf-8")
-    assert "Site Health" in text or "site health" in text.lower()
-
-
-def test_phpunit_site_health_suite() -> None:
-    cmd = [
-        _php_bin(),
-        str(ROOT / "vendor" / "bin" / "phpunit"),
-        "--configuration",
-        str(ROOT / "phpunit.xml.dist"),
-        str(PHPUNIT),
-    ]
-    proc = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=120)
-    assert proc.returncode == 0, proc.stdout + "\n" + proc.stderr

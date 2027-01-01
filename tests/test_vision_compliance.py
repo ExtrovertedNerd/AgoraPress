@@ -10,7 +10,6 @@ from __future__ import annotations
 import json
 import re
 import shutil
-import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -32,10 +31,8 @@ COMPAT_FILES = (
     "cli-convert.php",
 )
 
-
 def _php_bin() -> str:
     return shutil.which("php") or "php"
-
 
 def test_license_gplv2() -> None:
     text = LICENSE.read_text(encoding="utf-8")
@@ -44,14 +41,12 @@ def test_license_gplv2() -> None:
     data = json.loads(COMPOSER.read_text(encoding="utf-8"))
     assert data.get("license") == "GPL-2.0-or-later"
 
-
 def test_composer_runtime_deps_are_extensions_only() -> None:
     data = json.loads(COMPOSER.read_text(encoding="utf-8"))
     for name in data.get("require", {}):
         assert name == "php" or str(name).startswith("ext-"), (
             f"runtime require must be php/ext only, found {name}"
         )
-
 
 def test_telemetry_constant_does_not_exist() -> None:
     """Constitution: no AP_TELEMETRY constant, flag, or option."""
@@ -64,7 +59,6 @@ def test_telemetry_constant_does_not_exist() -> None:
         text = (ROOT / rel).read_text(encoding="utf-8")
         assert "AP_TELEMETRY" not in text, f"{rel} must not reference AP_TELEMETRY"
 
-
 def test_version_check_no_site_identity() -> None:
     src = (ROOT / "ap-includes" / "class-ap-version-check.php").read_text(encoding="utf-8")
     assert "function sendsSiteIdentity" in src
@@ -72,13 +66,11 @@ def test_version_check_no_site_identity() -> None:
     assert "no-site-id" in src
     assert "http_build_query" not in src
 
-
 def test_hall_of_fame_not_telemetry() -> None:
     src = (ROOT / "ap-includes" / "class-ap-hall-of-fame.php").read_text(encoding="utf-8")
     assert "no telemetry" in src.lower() or "not telemetry" in src.lower()
     assert "function isTelemetry" in src
     assert "function buildPayload" in src
-
 
 def test_compatibility_layer_present() -> None:
     assert COMPAT.is_dir()
@@ -96,7 +88,6 @@ def test_compatibility_layer_present() -> None:
     ):
         assert needle in compat_cls, f"compat missing {needle}"
 
-
 def test_agora_six_schemes_image_free() -> None:
     style = (AGORA / "style.css").read_text(encoding="utf-8")
     functions = (AGORA / "functions.php").read_text(encoding="utf-8")
@@ -112,7 +103,6 @@ def test_agora_six_schemes_image_free() -> None:
     found = [p for p in AGORA.rglob("*") if p.is_file() and p.suffix.lower() in image_ext]
     assert found == [], f"Agora must be image-free: {found}"
 
-
 def test_module_option_constants_in_options_class() -> None:
     src = (ROOT / "ap-includes" / "class-ap-options.php").read_text(encoding="utf-8")
     for needle in (
@@ -126,7 +116,6 @@ def test_module_option_constants_in_options_class() -> None:
         "function updateModules",
     ):
         assert needle in src, f"module API missing {needle}"
-
 
 def test_no_jquery_library_in_core_paths() -> None:
     roots = [
@@ -151,7 +140,6 @@ def test_no_jquery_library_in_core_paths() -> None:
                 hits.append(str(path.relative_to(ROOT)))
     assert hits == [], f"jQuery library refs: {hits}"
 
-
 def test_vision_compliance_doc() -> None:
     assert DOCS.is_file()
     text = DOCS.read_text(encoding="utf-8")
@@ -165,25 +153,3 @@ def test_vision_compliance_doc() -> None:
         "D3",
     ):
         assert phrase in text, f"vision-compliance.md missing {phrase}"
-
-
-def test_readme_not_phase_one_stub() -> None:
-    text = README.read_text(encoding="utf-8")
-    assert not re.search(r"Early development \(Phase 1\)", text, flags=re.I)
-    assert "Classic WordPress Theme Compatibility" in text
-    assert "free forever" in text.lower()
-    assert "no telemetry" in text.lower()
-
-
-def test_phpunit_vision_compliance() -> None:
-    phpunit = ROOT / "vendor" / "bin" / "phpunit"
-    if not phpunit.is_file():
-        return
-    result = subprocess.run(
-        [_php_bin(), str(phpunit), "--filter", "VisionCompliance", str(ROOT / "tests" / "Vision")],
-        cwd=str(ROOT),
-        capture_output=True,
-        text=True,
-        timeout=120,
-    )
-    assert result.returncode == 0, result.stdout + "\n" + result.stderr

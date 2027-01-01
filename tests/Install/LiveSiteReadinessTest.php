@@ -74,25 +74,6 @@ final class LiveSiteReadinessTest extends TestCase
         $this->assertStringContainsString('ap-config.php', $script);
     }
 
-    public function testReadmeHasProductionInstallSection(): void
-    {
-        $readme = (string) file_get_contents($this->root . '/README.md');
-        $this->assertMatchesRegularExpression(
-            '/(?im)^###\s+Production install \(live site\)\s*$/',
-            $readme
-        );
-        $this->assertStringContainsString('ready for live-site install', $readme);
-        $this->assertStringContainsString('Site Health', $readme);
-        $this->assertStringContainsString('AP_DEBUG', $readme);
-        $this->assertStringContainsString('MySQL', $readme);
-    }
-
-    public function testChangelogMentionsLiveSiteReadiness(): void
-    {
-        $archive = (string) file_get_contents($this->root . '/CHANGELOG-archive.md');
-        $this->assertStringContainsString('Live-site install readiness', $archive);
-    }
-
     public function testPackageZipExcludesSqliteWhenPresent(): void
     {
         if (!class_exists(\ZipArchive::class)) {

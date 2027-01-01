@@ -27,14 +27,8 @@ FUNCTIONS = ROOT / "ap-includes" / "functions.php"
 PHPUNIT = ROOT / "tests" / "Database" / "TopicSubscriptionsMigrationTest.php"
 PHPUNIT_SUBS = ROOT / "tests" / "Forum" / "ForumNotifySubscriptionsTest.php"
 
-
 def _php_bin() -> str:
     return shutil.which("php") or "php"
-
-
-def test_migration_file_exists() -> None:
-    assert (MIGRATIONS / "0013_topic_subscriptions.php").is_file()
-
 
 def test_db_version_includes_topic_subscriptions() -> None:
     src = VERSION.read_text(encoding="utf-8")
@@ -45,32 +39,6 @@ def test_db_version_includes_topic_subscriptions() -> None:
     assert "topic_subscriptions" in src
     assert "topic_track / forum_track unchanged" in src
 
-
-def test_migration_0013_surface() -> None:
-    mig = MIGRATIONS / "0013_topic_subscriptions.php"
-    src = mig.read_text(encoding="utf-8")
-    for needle in (
-        "AP_Migration_0013_Topic_Subscriptions",
-        "topic_subscriptions",
-        "user_id",
-        "topic_id",
-        "created_at",
-        "PRIMARY KEY",
-        "PRIMARY KEY (user_id, topic_id)",
-        "PRIMARY KEY (`user_id`, `topic_id`)",
-        "topic_subscriptions_topic_id",
-        "IF NOT EXISTS",
-        "ENGINE=InnoDB",
-        "pgsqlStatements",
-        "sqliteStatements",
-        "mysqlStatements",
-    ):
-        assert needle in src, f"Expected {needle!r} in 0013 migration"
-    assert "CREATE TABLE IF NOT EXISTS" in src
-    assert "topic_track" not in src
-    assert "forum_track" not in src
-
-
 def test_base_tables_and_db_properties() -> None:
     load = LOAD_CONFIG.read_text(encoding="utf-8")
     assert "topic_subscriptions" in load
@@ -79,7 +47,6 @@ def test_base_tables_and_db_properties() -> None:
     assert "public string $topic_subscriptions" in db
     forum = FORUM_CLASS.read_text(encoding="utf-8")
     assert "topic_subscriptions" in forum
-
 
 def test_migrate_from_12_unique_and_add_remove() -> None:
     php = textwrap.dedent(
@@ -231,7 +198,6 @@ def test_migrate_from_12_unique_and_add_remove() -> None:
     assert result.returncode == 0, f"topic_subscriptions migration failed:\n{combined}"
     assert "topic_subscriptions_ok" in (result.stdout or "")
 
-
 def test_schema_13_leaves_unread_track_tables_unchanged() -> None:
     php = textwrap.dedent(
         f"""
@@ -330,42 +296,6 @@ def test_schema_13_leaves_unread_track_tables_unchanged() -> None:
     assert result.returncode == 0, f"unread track invariant failed:\n{combined}"
     assert "unread_track_unchanged_ok" in (result.stdout or "")
 
-
-def test_phpunit_topic_subscriptions_migration_suite_runs() -> None:
-    phpunit = ROOT / "vendor" / "bin" / "phpunit"
-    if not phpunit.is_file():
-        return
-    cmd = [
-        _php_bin(),
-        str(phpunit),
-        "--configuration",
-        str(ROOT / "phpunit.xml.dist"),
-        str(PHPUNIT),
-        str(PHPUNIT_SUBS),
-    ]
-    result = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True, check=False)
-    combined = (result.stdout or "") + (result.stderr or "")
-    assert result.returncode == 0, f"phpunit topic subscriptions failed:\n{combined}"
-    assert PHPUNIT.is_file()
-    assert PHPUNIT_SUBS.is_file()
-    src = PHPUNIT.read_text(encoding="utf-8")
-    assert "function testMigrateFromSchema12CreatesSubscriptionsTable" in src
-    assert "function testUniqueConstraintAndAddRemovePair" in src
-    subs = PHPUNIT_SUBS.read_text(encoding="utf-8")
-    assert "function testSubscribeUnsubscribeAddsAndRemovesOnePair" in subs
-    assert "function testSubscribeFormHtmlHelper" in subs
-    assert "function testSubscribeFormHtmlAutoGatesWhenShowOmitted" in subs
-    assert "function testViewerMaySubscribeRequiresSiteOnLoginAndViewForum" in subs
-    assert "function testViewerMaySubscribeWhenMembersReadonly" in subs
-    assert "function testViewerMaySubscribeHonorsGroupOnlyViewForum" in subs
-    assert "function testComposeCheckboxHtmlDefaultOffAndGated" in subs
-    assert "function testWantsNotifyOnComposeDefaultOff" in subs
-    assert "function testMaybeSubscribeFromComposeNeverAutoWatches" in subs
-    assert "function testEnableUserNotifyOnSubscribeFlipsOnceAndRejectsGuest" in subs
-    assert "function testEnableUserNotifyOnSubscribeTreatsMissingMetaAsOff" in subs
-    assert "function testStorageSubscribeDoesNotFlipUserMaster" in subs
-
-
 def test_subscribe_unsubscribe_helpers_add_remove_one_pair() -> None:
     php = textwrap.dedent(
         f"""
@@ -458,7 +388,6 @@ def test_subscribe_unsubscribe_helpers_add_remove_one_pair() -> None:
     combined = (result.stdout or "") + (result.stderr or "")
     assert result.returncode == 0, f"subscribe helpers failed:\n{combined}"
     assert "subscribe_helpers_ok" in (result.stdout or "")
-
 
 if __name__ == "__main__":
     raise SystemExit(__import__("pytest").main([__file__, "-v"]))

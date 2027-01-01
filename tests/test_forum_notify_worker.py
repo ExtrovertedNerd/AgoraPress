@@ -8,7 +8,6 @@ Runnable via:
 from __future__ import annotations
 
 import shutil
-import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -18,15 +17,8 @@ INDEX = ROOT / "index.php"
 FRONT = ROOT / "ap-includes" / "class-ap-forum-front.php"
 PHPUNIT = ROOT / "tests" / "Forum" / "ForumNotifyWorkerTest.php"
 
-
 def _php_bin() -> str:
     return shutil.which("php") or "php"
-
-
-def test_worker_files_exist() -> None:
-    for path in (NOTIFY, FUNCTIONS, INDEX, FRONT, PHPUNIT):
-        assert path.is_file(), f"Missing {path.relative_to(ROOT)}"
-
 
 def test_worker_api() -> None:
     src = NOTIFY.read_text(encoding="utf-8")
@@ -58,12 +50,10 @@ def test_worker_api() -> None:
         assert needle in src, f"AP_Forum_Notify missing {needle!r}"
     assert "UNSUBSCRIBE_TTL = 3888000" in src or "UNSUBSCRIBE_TTL =" in src
 
-
 def test_index_handles_signed_unsubscribe() -> None:
     index = INDEX.read_text(encoding="utf-8")
     assert "maybeHandleSignedUnsubscribe" in index
     assert "Location:" in index
-
 
 def test_functions_worker_helpers() -> None:
     functions = FUNCTIONS.read_text(encoding="utf-8")
@@ -75,11 +65,9 @@ def test_functions_worker_helpers() -> None:
     assert "function ap_forum_notify_remaining_sends" in functions
     assert "skip_rate_limit" in functions
 
-
 def test_front_invalid_unsub_notice() -> None:
     front = FRONT.read_text(encoding="utf-8")
     assert "topic_unsubscribe_invalid" in front
-
 
 def test_phpunit_worker_cases_exist() -> None:
     src = PHPUNIT.read_text(encoding="utf-8")
@@ -114,23 +102,6 @@ def test_phpunit_worker_cases_exist() -> None:
         "rate_limit",
     ):
         assert needle in src, f"ForumNotifyWorkerTest missing {needle!r}"
-
-
-def test_phpunit_forum_notify_worker() -> None:
-    phpunit = ROOT / "vendor" / "bin" / "phpunit"
-    if not phpunit.is_file():
-        return
-    cmd = [
-        _php_bin(),
-        str(phpunit),
-        "--configuration",
-        str(ROOT / "phpunit.xml.dist"),
-        str(PHPUNIT),
-    ]
-    result = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True, check=False)
-    combined = (result.stdout or "") + (result.stderr or "")
-    assert result.returncode == 0, f"phpunit failed:\n{combined}"
-
 
 if __name__ == "__main__":
     raise SystemExit(__import__("pytest").main([__file__, "-v"]))

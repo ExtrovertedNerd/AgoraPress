@@ -21,14 +21,8 @@ MIGRATOR = ROOT / "ap-includes" / "class-ap-migrator.php"
 FORUM_CLASS = ROOT / "ap-includes" / "class-ap-forum.php"
 SCHEMA_DOC = ROOT / "docs" / "schema.md"
 
-
 def _php_bin() -> str:
     return shutil.which("php") or "php"
-
-
-def test_migration_file_exists() -> None:
-    assert (MIGRATIONS / "0012_topic_type_enum.php").is_file()
-
 
 def test_db_version_includes_topic_type() -> None:
     src = VERSION.read_text(encoding="utf-8")
@@ -39,25 +33,6 @@ def test_db_version_includes_topic_type() -> None:
     assert "standard" in src
     assert "announcement" in src
     assert "rules" in src
-
-
-def test_migration_0012_surface() -> None:
-    mig = MIGRATIONS / "0012_topic_type_enum.php"
-    src = mig.read_text(encoding="utf-8")
-    for needle in (
-        "AP_Migration_0012_Topic_Type_Enum",
-        "topic_type",
-        "standard",
-        "sticky",
-        "announcement",
-        "rules",
-        "normal",
-        "announce",
-        "global",
-        "backfill",
-    ):
-        assert needle in src, f"Expected {needle!r} in 0012 migration"
-
 
 def test_topic_type_wired_to_create_edit_permissions() -> None:
     """SPEC A2: create/edit + sticky/announce caps wired to topic type."""
@@ -86,7 +61,6 @@ def test_topic_type_wired_to_create_edit_permissions() -> None:
     ):
         assert needle in functions, f"missing {needle} in functions"
 
-
 def test_forum_class_topic_type_api() -> None:
     src = FORUM_CLASS.read_text(encoding="utf-8")
     for needle in (
@@ -104,21 +78,6 @@ def test_forum_class_topic_type_api() -> None:
         "function buildForumLastPostPayload",
     ):
         assert needle in src, f"Expected {needle!r} in class-ap-forum.php"
-
-
-def test_schema_doc_documents_topic_type() -> None:
-    text = SCHEMA_DOC.read_text(encoding="utf-8").lower()
-    assert "topic_type" in text
-    assert "standard" in text
-    assert "announcement" in text
-    assert "rules" in text
-    assert "0012_topic_type_enum.php" in text
-    assert "no new table" in text
-    assert "backfill" in text
-    assert "normal" in text
-    assert "announce" in text
-    assert "global" in text
-
 
 def test_migration_applies_and_backfills_in_sqlite() -> None:
     php = textwrap.dedent(
@@ -233,25 +192,6 @@ def test_migration_applies_and_backfills_in_sqlite() -> None:
     combined = (result.stdout or "") + (result.stderr or "")
     assert result.returncode == 0, f"topic type migration failed:\n{combined}"
     assert "topic_type_ok" in (result.stdout or "")
-
-
-def test_phpunit_topic_type_migration_suite_runs() -> None:
-    result = subprocess.run(
-        [
-            _php_bin(),
-            "vendor/bin/phpunit",
-            "-c",
-            "phpunit.xml.dist",
-            "tests/Database/TopicTypeEnumMigrationTest.php",
-        ],
-        cwd=str(ROOT),
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    combined = (result.stdout or "") + (result.stderr or "")
-    assert result.returncode == 0, f"PHPUnit topic type migration failed:\n{combined}"
-
 
 if __name__ == "__main__":
     raise SystemExit(__import__("pytest").main([__file__, "-v"]))

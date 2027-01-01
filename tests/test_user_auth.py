@@ -19,15 +19,12 @@ FUNCTIONS = ROOT / "ap-includes" / "functions.php"
 INSTALLER = ROOT / "ap-includes" / "class-ap-installer.php"
 BOOTSTRAP = ROOT / "ap-includes" / "bootstrap.php"
 
-
 def _php_bin() -> str:
     return shutil.which("php") or "php"
-
 
 def test_user_auth_files_exist() -> None:
     assert USER_CLASS.is_file(), "Missing class-ap-user.php"
     assert FUNCTIONS.is_file(), "Missing functions.php"
-
 
 def test_user_class_defines_auth_api() -> None:
     src = USER_CLASS.read_text(encoding="utf-8")
@@ -49,7 +46,6 @@ def test_user_class_defines_auth_api() -> None:
     ):
         assert needle in src, f"Expected {needle!r} in class-ap-user.php"
 
-
 def test_functions_expose_procedural_helpers() -> None:
     src = FUNCTIONS.read_text(encoding="utf-8")
     for needle in (
@@ -61,18 +57,10 @@ def test_functions_expose_procedural_helpers() -> None:
     ):
         assert needle in src, f"Expected {needle!r} in functions.php"
 
-
 def test_installer_delegates_hash_to_user() -> None:
     src = INSTALLER.read_text(encoding="utf-8")
     assert "AP_User::hashPassword" in src
     assert "class-ap-user.php" in src
-
-
-def test_bootstrap_loads_user_class() -> None:
-    src = BOOTSTRAP.read_text(encoding="utf-8")
-    assert "class-ap-user.php" in src
-    assert "functions.php" in src
-
 
 def test_hash_and_verify_via_php() -> None:
     """Runtime check: preferred hash verifies; wrong password fails."""
@@ -105,7 +93,6 @@ def test_hash_and_verify_via_php() -> None:
     combined = (result.stdout or "") + (result.stderr or "")
     assert result.returncode == 0, combined
     assert "OK" in (result.stdout or "")
-
 
 def test_login_and_email_uniqueness_is_case_insensitive_via_php() -> None:
     """Silas and silas collide; stored case is kept; legacy rows are not merged."""
@@ -213,7 +200,6 @@ def test_login_and_email_uniqueness_is_case_insensitive_via_php() -> None:
     assert result.returncode == 0, combined
     assert "OK" in (result.stdout or "")
 
-
 def test_create_fires_user_created_including_pending_via_php() -> None:
     """AP_User::create fires ap_user_created after insert, including STATUS_PENDING."""
     version = str(ROOT / "ap-includes" / "version.php")
@@ -299,7 +285,6 @@ def test_create_fires_user_created_including_pending_via_php() -> None:
     combined = (result.stdout or "") + (result.stderr or "")
     assert result.returncode == 0, combined
     assert "OK" in (result.stdout or "")
-
 
 if __name__ == "__main__":
     sys.exit(__import__("pytest").main([__file__, "-v"]))

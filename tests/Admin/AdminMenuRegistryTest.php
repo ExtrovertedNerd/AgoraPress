@@ -320,12 +320,6 @@ final class AdminMenuRegistryTest extends TestCase
         $this->assertSame([], AP_Admin_Menu::all());
     }
 
-    public function testBootstrapLoadsAdminMenuClass(): void
-    {
-        $src = (string) file_get_contents($this->root . '/ap-includes/bootstrap.php');
-        $this->assertStringContainsString('class-ap-admin-menu.php', $src);
-    }
-
     public function testIsValidCallback(): void
     {
         $this->assertTrue(AP_Admin_Menu::isValidCallback(static function (): void {

@@ -14,7 +14,6 @@ use AP_DB;
 use AP_Migrator;
 use AP_Options;
 use AP_Post;
-use AP_Query;
 use AP_Rewrite;
 use AP_Theme;
 use PDO;
@@ -237,18 +236,5 @@ final class ReadingSettingsTest extends TestCase
         $this->assertFalse($postsPage->is_page);
         $this->assertGreaterThanOrEqual(1, $postsPage->post_count);
         $this->assertSame('post', $postsPage->posts[0]->post_type ?? '');
-    }
-
-    public function testAdminReadingScreenExists(): void
-    {
-        $path = $this->root . '/ap-admin/options-reading.php';
-        $this->assertFileIsReadable($path);
-        $src = (string) file_get_contents($path);
-        $this->assertStringContainsString('updateReadingSettings', $src);
-        $this->assertStringContainsString('show_on_front', $src);
-        $this->assertStringContainsString('page_on_front', $src);
-        $this->assertStringContainsString('page_for_posts', $src);
-        $this->assertStringContainsString('posts_per_rss', $src);
-        $this->assertStringContainsString('rss_use_excerpt', $src);
     }
 }

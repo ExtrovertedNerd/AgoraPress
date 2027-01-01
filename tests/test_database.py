@@ -17,15 +17,8 @@ CLASS_FILE = ROOT / "ap-includes" / "class-ap-db.php"
 EXCEPTION_FILE = ROOT / "ap-includes" / "class-ap-db-exception.php"
 BOOTSTRAP = ROOT / "ap-includes" / "bootstrap.php"
 
-
 def _php_bin() -> str:
     return shutil.which("php") or "php"
-
-
-def test_class_file_exists() -> None:
-    assert CLASS_FILE.is_file(), "Missing ap-includes/class-ap-db.php"
-    assert EXCEPTION_FILE.is_file(), "Missing ap-includes/class-ap-db-exception.php"
-
 
 def test_class_declares_public_api() -> None:
     src = CLASS_FILE.read_text(encoding="utf-8")
@@ -60,12 +53,6 @@ def test_class_declares_public_api() -> None:
     assert "mysqli_" not in src
     assert "mysql_query" not in src
     assert "PDO" in src
-
-
-def test_bootstrap_requires_db_class() -> None:
-    src = BOOTSTRAP.read_text(encoding="utf-8")
-    assert "class-ap-db.php" in src
-
 
 def test_sqlite_roundtrip_via_php() -> None:
     """Isolated process: insert/select through AP_DB on in-memory SQLite."""
@@ -130,7 +117,6 @@ def test_sqlite_roundtrip_via_php() -> None:
     combined = (result.stdout or "") + (result.stderr or "")
     assert result.returncode == 0, f"PHP AP_DB roundtrip failed:\n{combined}"
     assert "ok" in (result.stdout or "")
-
 
 def test_custom_table_prefix_roundtrip_via_php() -> None:
     """Custom prefix must apply to table() and insert/select paths."""

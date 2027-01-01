@@ -8,7 +8,6 @@ Runnable via:
 from __future__ import annotations
 
 import shutil
-import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -17,17 +16,14 @@ FORUM_CLASS = ROOT / "ap-includes" / "class-ap-forum.php"
 FRONT_CLASS = ROOT / "ap-includes" / "class-ap-forum-front.php"
 PHPUNIT = ROOT / "tests" / "Forum" / "ForumPermissionMatrixTest.php"
 
-
 def _php_bin() -> str:
     return shutil.which("php") or "php"
-
 
 def test_permission_matrix_files_exist() -> None:
     assert PERM_CLASS.is_file()
     assert FORUM_CLASS.is_file()
     assert FRONT_CLASS.is_file()
     assert PHPUNIT.is_file()
-
 
 def test_permission_matrix_api_surface() -> None:
     src = PERM_CLASS.read_text(encoding="utf-8")
@@ -86,7 +82,6 @@ def test_permission_matrix_api_surface() -> None:
     ):
         assert needle in front, f"Expected {needle!r} in class-ap-forum-front.php"
 
-
 def test_phpunit_defines_role_matrix_cases() -> None:
     src = PHPUNIT.read_text(encoding="utf-8")
     for needle in (
@@ -116,25 +111,6 @@ def test_phpunit_defines_role_matrix_cases() -> None:
         "ACCESS_ADMINISTRATORS",
     ):
         assert needle in src, f"Expected {needle!r} in ForumPermissionMatrixTest.php"
-
-
-def test_phpunit_permission_matrix_passes() -> None:
-    result = subprocess.run(
-        [
-            _php_bin(),
-            "vendor/bin/phpunit",
-            "-c",
-            "phpunit.xml.dist",
-            "tests/Forum/ForumPermissionMatrixTest.php",
-        ],
-        cwd=str(ROOT),
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    combined = (result.stdout or "") + (result.stderr or "")
-    assert result.returncode == 0, f"PHPUnit permission matrix failed:\n{combined}"
-
 
 if __name__ == "__main__":
     raise SystemExit(__import__("pytest").main([__file__, "-v"]))

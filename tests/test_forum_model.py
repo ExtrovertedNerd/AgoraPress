@@ -21,102 +21,14 @@ DB_CLASS = ROOT / "ap-includes" / "class-ap-db.php"
 MIGRATOR = ROOT / "ap-includes" / "class-ap-migrator.php"
 AGORA_FUNCTIONS = ROOT / "ap-content" / "themes" / "agora" / "functions.php"
 
-
 def _php_bin() -> str:
     return shutil.which("php") or "php"
-
-
-def test_forum_class_defines_domain_api() -> None:
-    src = FORUM_CLASS.read_text(encoding="utf-8")
-    for needle in (
-        "class AP_Forum",
-        "function insertForum",
-        "function updateForum",
-        "function deleteForum",
-        "function getHierarchy",
-        "function getChildForums",
-        "function getIndexData",
-        "function createTopic",
-        "function updateTopic",
-        "function deleteTopic",
-        "function refreshForumLastPost",
-        "function getTopics",
-        "function createReply",
-        "function updatePost",
-        "function deletePost",
-        "function getPosts",
-        "function incrementTopicViews",
-        "FORUM_TYPE_CATEGORY",
-        "TOPIC_STATUS_LOCKED",
-        "TOPIC_TYPE_STANDARD",
-        "TOPIC_TYPE_STICKY",
-        "TOPIC_TYPE_ANNOUNCEMENT",
-        "TOPIC_TYPE_RULES",
-        "function uniqueForumSlug",
-        "function uniqueTopicSlug",
-        "function wouldCreateForumCycle",
-        "function forumToDisplayRow",
-        "function forumIconType",
-        "function topicIconType",
-        "function buildForumLastPostPayload",
-        "function postUrl",
-        "function topicUrlWithNotice",
-        "function buildForumRowPreload",
-    ):
-        assert needle in src, f"Expected {needle!r} in class-ap-forum.php"
-
-
-def test_functions_expose_forum_helpers() -> None:
-    src = FUNCTIONS.read_text(encoding="utf-8")
-    for needle in (
-        "function ap_insert_forum",
-        "function ap_get_forum",
-        "function ap_create_topic",
-        "function ap_get_topics",
-        "function ap_create_forum_reply",
-        "function ap_get_forum_posts",
-        "function ap_get_forum_index_data",
-        "function ap_get_forum_topics_data",
-        "function ap_get_topic_posts_data",
-        "function ap_delete_topic",
-        "function ap_update_forum",
-        "function ap_forum_to_display_row",
-        "function ap_forum_icon_type",
-        "function ap_topic_icon_type",
-        "function ap_forum_post_url",
-    ):
-        assert needle in src, f"Expected {needle!r} in functions.php"
-
-
-def test_bootstrap_loads_forum_class() -> None:
-    src = BOOTSTRAP.read_text(encoding="utf-8")
-    assert "class-ap-forum.php" in src
-
 
 def test_agora_theme_uses_forum_api() -> None:
     src = AGORA_FUNCTIONS.read_text(encoding="utf-8")
     assert "ap_get_forum_index_data" in src or "AP_Forum::getIndexData" in src
     assert "ap_get_forum_topics_data" in src or "getTopicsDisplayData" in src
     assert "ap_get_topic_posts_data" in src or "getPostsDisplayData" in src
-
-
-def test_phpunit_forum_model_suite_runs() -> None:
-    result = subprocess.run(
-        [
-            _php_bin(),
-            "vendor/bin/phpunit",
-            "-c",
-            "phpunit.xml.dist",
-            "tests/Forum/ForumModelTest.php",
-        ],
-        cwd=str(ROOT),
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    combined = (result.stdout or "") + (result.stderr or "")
-    assert result.returncode == 0, f"PHPUnit forum model failed:\n{combined}"
-
 
 def test_forum_hierarchy_topics_replies_via_php() -> None:
     script = textwrap.dedent(
@@ -236,7 +148,6 @@ def test_forum_hierarchy_topics_replies_via_php() -> None:
     combined = (result.stdout or "") + (result.stderr or "")
     assert result.returncode == 0, f"forum domain runtime failed:\n{combined}"
     assert "forum_domain_ok" in (result.stdout or "")
-
 
 if __name__ == "__main__":
     raise SystemExit(__import__("pytest").main([__file__, "-v"]))

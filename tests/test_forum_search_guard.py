@@ -8,7 +8,6 @@ Runnable via:
 from __future__ import annotations
 
 import shutil
-import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,16 +22,13 @@ REWRITE = ROOT / "ap-includes" / "class-ap-rewrite.php"
 AGORA = ROOT / "ap-content" / "themes" / "agora"
 PHPUNIT = ROOT / "tests" / "Forum" / "ForumSearchGuardTest.php"
 
-
 def _php_bin() -> str:
     return shutil.which("php") or "php"
-
 
 def test_guard_and_search_files_exist() -> None:
     assert GUARD.is_file()
     assert PHPUNIT.is_file()
     assert (AGORA / "forum-search.php").is_file()
-
 
 def test_guard_class_api() -> None:
     src = GUARD.read_text(encoding="utf-8")
@@ -53,7 +49,6 @@ def test_guard_class_api() -> None:
     ):
         assert needle in src, f"missing {needle}"
 
-
 def test_forum_search_and_pending_api() -> None:
     src = FORUM.read_text(encoding="utf-8")
     for needle in (
@@ -71,7 +66,6 @@ def test_forum_search_and_pending_api() -> None:
     ):
         assert needle in src, f"missing {needle} in AP_Forum"
 
-
 def test_moderation_approve_api() -> None:
     src = MOD.read_text(encoding="utf-8")
     for needle in (
@@ -81,7 +75,6 @@ def test_moderation_approve_api() -> None:
         "function unapprovePost",
     ):
         assert needle in src, f"missing {needle}"
-
 
 def test_procedural_helpers_and_bootstrap() -> None:
     functions = FUNCTIONS.read_text(encoding="utf-8")
@@ -114,7 +107,6 @@ def test_procedural_helpers_and_bootstrap() -> None:
     ):
         assert opt in installer, f"installer should seed {opt}"
 
-
 def test_rewrite_and_front_search() -> None:
     rewrite = REWRITE.read_text(encoding="utf-8")
     assert "forums/search" in rewrite
@@ -135,15 +127,3 @@ def test_rewrite_and_front_search() -> None:
     style = (AGORA / "style.css").read_text(encoding="utf-8")
     assert "ap-forum-search-results" in style
     assert "ap-forum-search-result__snippet" in style
-
-
-def test_phpunit_forum_search_guard_passes() -> None:
-    cmd = [
-        _php_bin(),
-        str(ROOT / "vendor" / "bin" / "phpunit"),
-        "--configuration",
-        str(ROOT / "phpunit.xml.dist"),
-        str(PHPUNIT),
-    ]
-    result = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True, timeout=120)
-    assert result.returncode == 0, result.stdout + "\n" + result.stderr

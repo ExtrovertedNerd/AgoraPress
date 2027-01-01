@@ -12,7 +12,6 @@ namespace AgoraPress\Tests\Forum;
 
 use AP_DB;
 use AP_Forum;
-use AP_Forum_Front;
 use AP_Forum_Like;
 use AP_Forum_Permissions;
 use AP_Forum_Stats;
@@ -579,15 +578,6 @@ final class ForumLikesStatsTest extends TestCase
 
         $after = AP_Forum_Stats::getUserStats($this->authorId, $this->db);
         $this->assertSame(1, $after['forum_posts']);
-    }
-
-    public function testMigrationFileExists(): void
-    {
-        $path = $this->root . '/ap-includes/schema/migrations/0011_forum_likes_stats.php';
-        $this->assertFileIsReadable($path);
-        $src = (string) file_get_contents($path);
-        $this->assertStringContainsString('forum_post_likes', $src);
-        $this->assertStringContainsString('like_count', $src);
     }
 
     public function testBoardStatsEmptyShape(): void

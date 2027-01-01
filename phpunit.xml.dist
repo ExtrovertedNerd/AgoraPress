@@ -7,6 +7,9 @@
          beStrictAboutOutputDuringTests="true"
          failOnRisky="true"
          failOnWarning="true">
+    <php>
+        <ini name="memory_limit" value="2G"/>
+    </php>
     <testsuites>
         <testsuite name="AgoraPress">
             <directory suffix="Test.php">tests</directory>

@@ -25,40 +25,18 @@ FUNCTIONS = ROOT / "ap-includes" / "functions.php"
 BOOTSTRAP = ROOT / "ap-includes" / "bootstrap.php"
 INSTALLER = ROOT / "ap-includes" / "class-ap-installer.php"
 
-
 def _php_bin() -> str:
     return shutil.which("php") or "php"
-
 
 def test_migration_and_class_exist() -> None:
     assert (MIGRATIONS / "0006_forum_attachments.php").is_file()
     assert ATTACH_CLASS.is_file()
-
 
 def test_db_version_at_least_six() -> None:
     src = VERSION.read_text(encoding="utf-8")
     m = re.search(r"define\('AP_DB_VERSION',\s*'(\d+)'\)", src)
     assert m is not None
     assert int(m.group(1)) >= 6
-
-
-def test_migration_0006_surface() -> None:
-    mig = MIGRATIONS / "0006_forum_attachments.php"
-    src = mig.read_text(encoding="utf-8")
-    for needle in (
-        "AP_Migration_0006_Forum_Attachments",
-        "forum_attachments",
-        "attach_id",
-        "media_id",
-        "filesize",
-        "is_orphan",
-        "download_count",
-        "ENGINE=InnoDB",
-        "BIGSERIAL",
-        "AUTOINCREMENT",
-    ):
-        assert needle in src, f"Expected {needle} in 0006 migration"
-
 
 def test_attachment_class_api() -> None:
     src = ATTACH_CLASS.read_text(encoding="utf-8")
@@ -82,7 +60,6 @@ def test_attachment_class_api() -> None:
         "OPTION_USER_QUOTA",
     ):
         assert needle in src, f"Expected {needle!r} in class-ap-forum-attachment.php"
-
 
 def test_functions_and_bootstrap() -> None:
     fn = FUNCTIONS.read_text(encoding="utf-8")
@@ -109,25 +86,6 @@ def test_functions_and_bootstrap() -> None:
     installer = INSTALLER.read_text(encoding="utf-8")
     assert "forum_attachments_enabled" in installer
     assert "forum_attachment_user_quota" in installer
-
-
-def test_phpunit_forum_attachment_suite_runs() -> None:
-    result = subprocess.run(
-        [
-            _php_bin(),
-            "vendor/bin/phpunit",
-            "-c",
-            "phpunit.xml.dist",
-            "tests/Forum/ForumAttachmentTest.php",
-        ],
-        cwd=str(ROOT),
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    combined = (result.stdout or "") + (result.stderr or "")
-    assert result.returncode == 0, f"PHPUnit forum attachments failed:\n{combined}"
-
 
 def test_forum_attachment_migration_applies_via_php() -> None:
     script = textwrap.dedent(

@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import re
 import shutil
-import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -24,15 +23,12 @@ SCAN_DIRS = ("ap-admin", "ap-includes", "ap-content", "install")
 FORM_RE = re.compile(r'<form\b[^>]*\bmethod\s*=\s*["\']post["\'][^>]*>', re.I)
 CSRF_RE = re.compile(r"_ap_nonce|ap_nonce_field|settingsFields|ap_csrf|ap_install_csrf")
 
-
 def _php_bin() -> str:
     return shutil.which("php") or "php"
-
 
 def test_nonce_core_files_exist() -> None:
     for path in (NONCE_CLASS, FUNCTIONS, PHPUNIT, LOGIN, HEADER, INSTALL):
         assert path.is_file(), f"Missing {path.relative_to(ROOT)}"
-
 
 def test_nonce_api_surface() -> None:
     src = NONCE_CLASS.read_text(encoding="utf-8")
@@ -60,7 +56,6 @@ def test_nonce_api_surface() -> None:
     ):
         assert needle in fn, f"Expected {needle!r} in functions.php"
 
-
 def test_logout_is_nonce_protected() -> None:
     header = HEADER.read_text(encoding="utf-8")
     assert "ap_nonce_url" in header
@@ -71,13 +66,11 @@ def test_logout_is_nonce_protected() -> None:
     assert "ap_check_nonce" in login
     assert "Security check failed" in login or "message" in login
 
-
 def test_installer_session_csrf() -> None:
     src = INSTALL.read_text(encoding="utf-8")
     assert "ap_install_csrf_token" in src
     assert "ap_install_csrf_ok" in src
     assert src.count('name="ap_csrf"') == 4
-
 
 def test_every_post_form_has_csrf() -> None:
     missing: list[str] = []
@@ -95,25 +88,3 @@ def test_every_post_form_has_csrf() -> None:
                     line = text.count("\n", 0, m.start()) + 1
                     missing.append(f"{path.relative_to(ROOT)}:{line}")
     assert missing == [], "POST forms missing CSRF:\n" + "\n".join(missing)
-
-
-def test_phpunit_nonce() -> None:
-    phpunit = ROOT / "vendor" / "bin" / "phpunit"
-    if not phpunit.is_file():
-        return
-    cmd = [
-        _php_bin(),
-        str(phpunit),
-        "--configuration",
-        str(ROOT / "phpunit.xml.dist"),
-        str(PHPUNIT),
-    ]
-    result = subprocess.run(
-        cmd,
-        cwd=str(ROOT),
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    combined = (result.stdout or "") + (result.stderr or "")
-    assert result.returncode == 0, combined

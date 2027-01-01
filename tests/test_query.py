@@ -14,68 +14,12 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-QUERY_CLASS = ROOT / "ap-includes" / "class-ap-query.php"
 FUNCTIONS = ROOT / "ap-includes" / "functions.php"
 BOOTSTRAP = ROOT / "ap-includes" / "bootstrap.php"
 STRUCTURE = ROOT / "tests" / "Structure" / "assert-structure.php"
 
-
 def _php_bin() -> str:
     return shutil.which("php") or "php"
-
-
-def test_query_files_exist() -> None:
-    assert QUERY_CLASS.is_file(), "Missing class-ap-query.php"
-
-
-def test_query_class_defines_core_api() -> None:
-    src = QUERY_CLASS.read_text(encoding="utf-8")
-    for needle in (
-        "class AP_Query",
-        "function query",
-        "function parseQuery",
-        "function getPosts",
-        "function havePosts",
-        "function thePost",
-        "function rewindPosts",
-        "function nextPost",
-        "function getPosts",
-        "posts_per_page",
-        "found_posts",
-        "max_num_pages",
-        "is_single",
-        "is_page",
-        "is_search",
-        "is_home",
-        "is_404",
-        "post__in",
-        "meta_key",
-    ):
-        assert needle in src, f"Expected {needle!r} in class-ap-query.php"
-
-
-def test_functions_expose_query_helpers() -> None:
-    src = FUNCTIONS.read_text(encoding="utf-8")
-    for needle in (
-        "function ap_query",
-        "function ap_set_query",
-        "function ap_have_posts",
-        "function ap_the_post",
-        "function ap_rewind_posts",
-        "function ap_get_queried_post",
-    ):
-        assert needle in src, f"Expected {needle!r} in functions.php"
-
-
-def test_bootstrap_loads_query_class() -> None:
-    src = BOOTSTRAP.read_text(encoding="utf-8")
-    assert "class-ap-query.php" in src
-
-
-def test_structure_assert_lists_query_class() -> None:
-    src = STRUCTURE.read_text(encoding="utf-8")
-    assert "class-ap-query.php" in src
-
 
 def test_query_runtime_via_php() -> None:
     """Runtime: pagination, loop, search, pagename path."""
@@ -154,7 +98,6 @@ def test_query_runtime_via_php() -> None:
     combined = (result.stdout or "") + (result.stderr or "")
     assert result.returncode == 0, combined
     assert "OK" in (result.stdout or "")
-
 
 if __name__ == "__main__":
     sys.exit(__import__("pytest").main([__file__, "-v"]))

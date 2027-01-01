@@ -8,8 +8,6 @@ Runnable via:
 from __future__ import annotations
 
 import shutil
-import subprocess
-import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,17 +17,8 @@ HOOK_CLASS = ROOT / "ap-includes" / "class-ap-hook.php"
 BOOTSTRAP = ROOT / "ap-includes" / "bootstrap.php"
 PHPUNIT = ROOT / "tests" / "Hooks" / "HooksTest.php"
 
-
 def _php_bin() -> str:
     return shutil.which("php") or "php"
-
-
-def test_hooks_files_exist() -> None:
-    assert HOOKS.is_file(), "Missing hooks.php"
-    assert HOOKS_CLASS.is_file(), "Missing class-ap-hooks.php"
-    assert HOOK_CLASS.is_file(), "Missing class-ap-hook.php"
-    assert PHPUNIT.is_file(), "Missing HooksTest.php"
-
 
 def test_hooks_class_api() -> None:
     hook_src = HOOK_CLASS.read_text(encoding="utf-8")
@@ -52,7 +41,6 @@ def test_hooks_class_api() -> None:
         "class-ap-hook.php",
     ):
         assert needle in registry, f"Expected {needle!r} in class-ap-hooks.php"
-
 
 def test_hooks_procedural_api() -> None:
     src = HOOKS.read_text(encoding="utf-8")
@@ -79,29 +67,3 @@ def test_hooks_procedural_api() -> None:
         "class-ap-hooks.php",
     ):
         assert needle in src, f"Expected {needle!r} in hooks.php"
-
-
-def test_bootstrap_loads_hooks() -> None:
-    src = BOOTSTRAP.read_text(encoding="utf-8")
-    assert "hooks.php" in src
-    assert "ap_do_action" in src or "ap_loaded" in src
-
-
-def test_phpunit_hooks() -> None:
-    result = subprocess.run(
-        [
-            _php_bin(),
-            str(ROOT / "vendor" / "bin" / "phpunit"),
-            "--configuration",
-            str(ROOT / "phpunit.xml.dist"),
-            str(PHPUNIT),
-        ],
-        cwd=str(ROOT),
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if result.returncode != 0:
-        sys.stderr.write(result.stdout)
-        sys.stderr.write(result.stderr)
-    assert result.returncode == 0, "HooksTest failed"

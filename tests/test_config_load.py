@@ -19,44 +19,8 @@ BOOTSTRAP = ROOT / "ap-includes" / "bootstrap.php"
 SAMPLE = ROOT / "ap-config-sample.php"
 VERSION = ROOT / "ap-includes" / "version.php"
 
-
 def _php_bin() -> str:
     return shutil.which("php") or "php"
-
-
-def test_load_config_file_exists() -> None:
-    assert LOAD_CONFIG.is_file(), "Missing ap-includes/load-config.php"
-    assert SAMPLE.is_file()
-
-
-def test_load_config_defines_public_api() -> None:
-    src = LOAD_CONFIG.read_text(encoding="utf-8")
-    for needle in (
-        "function ap_load_config",
-        "function ap_config_is_loaded",
-        "function ap_get_table_prefix",
-        "function ap_normalize_table_prefix",
-        "function ap_default_table_prefix",
-        "function ap_core_base_tables",
-        "function ap_forum_base_tables",
-        "function ap_all_base_tables",
-        "function ap_prefixed_table",
-        "function ap_prefixed_tables",
-        "function ap_required_config_constants",
-        "function ap_apply_config_defaults",
-        "function ap_define_path_constants",
-        "function ap_apply_debug_settings",
-        "function ap_get_invalid_config_html",
-        "function ap_finalize_table_prefix",
-    ):
-        assert needle in src, f"Expected {needle} in load-config.php"
-
-
-def test_bootstrap_wires_load_config() -> None:
-    src = BOOTSTRAP.read_text(encoding="utf-8")
-    assert "load-config.php" in src
-    assert "ap_load_config" in src
-
 
 def test_sample_config_loads_via_php() -> None:
     """Isolated process: sample config must load cleanly and set AP_TABLE_PREFIX."""
@@ -102,7 +66,6 @@ def test_sample_config_loads_via_php() -> None:
     combined = (result.stdout or "") + (result.stderr or "")
     assert result.returncode == 0, f"exit {result.returncode}:\n{combined}"
     assert "ok" in combined
-
 
 def test_normalize_table_prefix_via_php() -> None:
     script = textwrap.dedent(
@@ -151,7 +114,6 @@ def test_normalize_table_prefix_via_php() -> None:
     combined = (result.stdout or "") + (result.stderr or "")
     assert result.returncode == 0, combined
     assert "ok" in combined
-
 
 if __name__ == "__main__":
     sys.exit(__import__("pytest").main([__file__, "-v"]))

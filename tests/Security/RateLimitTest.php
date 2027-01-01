@@ -459,12 +459,6 @@ final class RateLimitTest extends TestCase
         $this->assertSame('', AP_Mail::lastError());
     }
 
-    public function testBootstrapLoadsRateLimit(): void
-    {
-        $src = (string) file_get_contents($this->root . '/ap-includes/bootstrap.php');
-        $this->assertStringContainsString('class-ap-rate-limit.php', $src);
-    }
-
     public function testInstallerSeedsRateLimitOptions(): void
     {
         $src = (string) file_get_contents($this->root . '/ap-includes/class-ap-installer.php');

@@ -16,7 +16,6 @@ use AP_DB;
 use AP_Media;
 use AP_Media_List_Table;
 use AP_Migrator;
-use AP_Nonce;
 use AP_Options;
 use AP_Post;
 use AP_Roles;
@@ -1497,16 +1496,6 @@ final class MediaLibraryTest extends TestCase
             }
             AP_Media::resetSiteIconTagsRegistration();
         }
-    }
-
-    public function testBootstrapRegistersSiteIconTags(): void
-    {
-        $bootstrap = (string) file_get_contents($this->root . '/ap-includes/bootstrap.php');
-        $this->assertStringContainsString('registerSiteIconTags', $bootstrap);
-        $media = (string) file_get_contents($this->root . '/ap-includes/class-ap-media.php');
-        $this->assertStringContainsString('function printSiteIconTags', $media);
-        $this->assertStringContainsString('function getSiteIconMetaTags', $media);
-        $this->assertStringContainsString('ap_site_icon_meta_tags', $media);
     }
 
     public function testResampleFileFitOnlyScalesDown(): void

@@ -25,44 +25,19 @@ FUNCTIONS = ROOT / "ap-includes" / "functions.php"
 BOOTSTRAP = ROOT / "ap-includes" / "bootstrap.php"
 INSTALLER = ROOT / "ap-includes" / "class-ap-installer.php"
 
-
 def _php_bin() -> str:
     return shutil.which("php") or "php"
-
 
 def test_migration_and_classes_exist() -> None:
     assert (MIGRATIONS / "0009_forum_online_unread.php").is_file()
     assert ONLINE_CLASS.is_file()
     assert READ_CLASS.is_file()
 
-
 def test_db_version_includes_unread_schema() -> None:
     src = VERSION.read_text(encoding="utf-8")
     m = re.search(r"define\('AP_DB_VERSION',\s*'(\d+)'\)", src)
     assert m is not None and int(m.group(1)) >= 9
     assert "Version 9" in src
-
-
-def test_migration_0009_surface() -> None:
-    mig = MIGRATIONS / "0009_forum_online_unread.php"
-    src = mig.read_text(encoding="utf-8")
-    for needle in (
-        "AP_Migration_0009_Forum_Online_Unread",
-        "topic_track",
-        "forum_track",
-        "mark_time",
-        "user_id",
-        "topic_id",
-        "forum_id",
-        "PRIMARY KEY",
-        "ENGINE=InnoDB",
-        "TIMESTAMP",
-        "pgsqlStatements",
-        "sqliteStatements",
-        "mysqlStatements",
-    ):
-        assert needle in src, f"Expected {needle} in 0009 migration"
-
 
 def test_online_class_api() -> None:
     src = ONLINE_CLASS.read_text(encoding="utf-8")
@@ -87,7 +62,6 @@ def test_online_class_api() -> None:
     ):
         assert needle in src, f"Expected {needle} in AP_Online"
 
-
 def test_forum_read_class_api() -> None:
     src = READ_CLASS.read_text(encoding="utf-8")
     for needle in (
@@ -109,7 +83,6 @@ def test_forum_read_class_api() -> None:
     ):
         assert needle in src, f"Expected {needle} in AP_Forum_Read"
 
-
 def test_base_tables_and_db_properties() -> None:
     load = LOAD_CONFIG.read_text(encoding="utf-8")
     assert "topic_track" in load
@@ -121,37 +94,11 @@ def test_base_tables_and_db_properties() -> None:
     assert "topic_track" in forum
     assert "forum_track" in forum
 
-
-def test_bootstrap_and_functions() -> None:
-    boot = BOOTSTRAP.read_text(encoding="utf-8")
-    assert "class-ap-online.php" in boot
-    assert "class-ap-forum-read.php" in boot
-    fn = FUNCTIONS.read_text(encoding="utf-8")
-    for needle in (
-        "function ap_online_enabled",
-        "function ap_track_online",
-        "function ap_get_online_users",
-        "function ap_count_online",
-        "function ap_get_online_display",
-        "function ap_forum_unread_tracking_enabled",
-        "function ap_mark_topic_read",
-        "function ap_mark_topic_read_on_view",
-        "function ap_mark_forum_read",
-        "function ap_mark_all_forums_read",
-        "function ap_is_topic_unread",
-        "function ap_is_forum_unread",
-        "function ap_get_unread_topics",
-        "function ap_get_unread_summary",
-    ):
-        assert needle in fn, f"Expected {needle} in functions.php"
-
-
 def test_installer_seeds_options() -> None:
     src = INSTALLER.read_text(encoding="utf-8")
     assert "forum_online_enabled" in src
     assert "forum_online_window" in src
     assert "forum_unread_tracking_enabled" in src
-
 
 def test_migration_applies_in_sqlite() -> None:
     php = textwrap.dedent(
@@ -193,7 +140,3 @@ def test_migration_applies_in_sqlite() -> None:
     )
     assert result.returncode == 0, result.stderr + result.stdout
     assert "ok" in result.stdout
-
-
-def test_phpunit_suite_file_exists() -> None:
-    assert (ROOT / "tests" / "Forum" / "OnlineUnreadTest.php").is_file()

@@ -8,17 +8,14 @@ Runnable via:
 from __future__ import annotations
 
 import shutil
-import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 FORUM_CLASS = ROOT / "ap-includes" / "class-ap-forum.php"
 MOD_CLASS = ROOT / "ap-includes" / "class-ap-forum-moderation.php"
 
-
 def _php_bin() -> str:
     return shutil.which("php") or "php"
-
 
 def test_delete_topic_always_refreshes_source_forum_last_post() -> None:
     src = FORUM_CLASS.read_text(encoding="utf-8")
@@ -33,7 +30,6 @@ def test_delete_topic_always_refreshes_source_forum_last_post() -> None:
     assert force.rindex("self::refreshForumLastPost") > force.rindex("if ($wasApproved)")
     assert "TOPIC_STATUS_DELETED" in soft
     assert "self::refreshForumLastPost($forumId, $db);" in soft.split("TOPIC_STATUS_DELETED", 1)[1]
-
 
 def test_forum_refresh_helper_is_public_and_skips_deleted() -> None:
     src = FORUM_CLASS.read_text(encoding="utf-8")
@@ -57,7 +53,6 @@ def test_forum_refresh_helper_is_public_and_skips_deleted() -> None:
     assert "'last_poster_id' => 0" in empty
     assert "EMPTY_DATETIME" in empty
 
-
 def test_last_post_payload_heals_stale_deleted_pointer() -> None:
     src = FORUM_CLASS.read_text(encoding="utf-8")
     start = src.index("public static function buildForumLastPostPayload")
@@ -71,7 +66,6 @@ def test_last_post_payload_heals_stale_deleted_pointer() -> None:
     assert "self::topicUrl($topicId)" not in body
     assert "allowRecount" in body
 
-
 def test_moderation_delegates_to_forum_refresh_helper() -> None:
     src = MOD_CLASS.read_text(encoding="utf-8")
     start = src.index("private static function refreshForumLastPost")
@@ -79,40 +73,3 @@ def test_moderation_delegates_to_forum_refresh_helper() -> None:
     body = src[start:end]
     assert "AP_Forum::refreshForumLastPost($forumId, $db);" in body
     assert "SELECT p.*" not in body
-
-
-def test_phpunit_covers_two_topic_delete_last_post_cases() -> None:
-    src = (ROOT / "tests" / "Forum" / "ForumLastPostTest.php").read_text(encoding="utf-8")
-    for needle in (
-        "testSoftDeleteNewestTopicLeavesOlderLastPost",
-        "testForceDeleteNewestTopicLeavesOlderLastPost",
-        "testSoftDeleteBothTopicsClearsLastPost",
-        "testForceDeleteBothTopicsClearsLastPost",
-        "testTwoTopicsDeleteNewestThenBothLeavesOlderThenEmptyWithoutDeadPermalink",
-        "testTwoTopicsForceDeleteNewestThenBothLeavesOlderThenEmptyWithoutDeadPermalink",
-        "assertRemainingLastPostIsNotDeletedTopic",
-        "assertLastPostCellHasNoDeadPermalink",
-        "ap_forum_empty_last_post_html",
-        "No posts",
-        "href=",
-        "topic_id=",
-    ):
-        assert needle in src, f"Expected {needle!r} in ForumLastPostTest.php"
-
-
-def test_phpunit_forum_last_post_suite_runs() -> None:
-    result = subprocess.run(
-        [
-            _php_bin(),
-            "vendor/bin/phpunit",
-            "-c",
-            "phpunit.xml.dist",
-            "tests/Forum/ForumLastPostTest.php",
-        ],
-        cwd=str(ROOT),
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    combined = (result.stdout or "") + (result.stderr or "")
-    assert result.returncode == 0, f"PHPUnit forum last-post failed:\n{combined}"

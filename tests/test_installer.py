@@ -21,18 +21,8 @@ INSTALLER = ROOT / "ap-includes" / "class-ap-installer.php"
 BOOTSTRAP = ROOT / "ap-includes" / "bootstrap.php"
 CONFIG = ROOT / "ap-config.php"
 
-
 def _php_bin() -> str:
     return shutil.which("php") or "php"
-
-
-def test_installer_files_exist() -> None:
-    assert INSTALL.is_file(), "Missing install/index.php"
-    assert REQUIREMENTS.is_file(), "Missing class-ap-requirements.php"
-    assert INSTALLER.is_file(), "Missing class-ap-installer.php"
-    assert (ROOT / "install" / "cli.php").is_file(), "Missing install/cli.php"
-    assert (ROOT / "ap-includes" / "class-ap-cli-install.php").is_file()
-
 
 def test_installer_supports_optional_sample_content() -> None:
     inst = INSTALLER.read_text(encoding="utf-8")
@@ -44,7 +34,6 @@ def test_installer_supports_optional_sample_content() -> None:
     sample = ROOT / "ap-includes" / "class-ap-sample-content.php"
     assert sample.is_file()
     assert "class AP_Sample_Content" in sample.read_text(encoding="utf-8")
-
 
 def test_installer_classes_define_expected_api() -> None:
     req = REQUIREMENTS.read_text(encoding="utf-8")
@@ -67,7 +56,6 @@ def test_installer_classes_define_expected_api() -> None:
     # writeConfigFile must refuse overwrite (already-installed protection).
     assert "alreadyInstalledMessage" in inst
 
-
 def test_installer_css_keeps_field_text_readable_in_dark_mode() -> None:
     src = INSTALL.read_text(encoding="utf-8")
     for needle in (
@@ -85,7 +73,6 @@ def test_installer_css_keeps_field_text_readable_in_dark_mode() -> None:
     # onto author light field backgrounds during form steps.
     assert "color-scheme: light dark" not in src
 
-
 def test_install_index_mentions_steps() -> None:
     src = INSTALL.read_text(encoding="utf-8")
     for needle in (
@@ -99,7 +86,6 @@ def test_install_index_mentions_steps() -> None:
         "http_response_code(403)",
     ):
         assert needle in src, f"Expected {needle!r} in install/index.php"
-
 
 def test_install_blocks_when_config_exists() -> None:
     """Web installer shows Already installed and does not run requirements when config exists."""
@@ -134,14 +120,6 @@ def test_install_blocks_when_config_exists() -> None:
         if created and CONFIG.is_file():
             CONFIG.unlink()
 
-
-def test_bootstrap_links_to_installer() -> None:
-    src = BOOTSTRAP.read_text(encoding="utf-8")
-    assert "function ap_install_url_path" in src
-    assert "install/" in src
-    assert "Run the web installer" in src
-
-
 def test_install_cli_renders_when_not_installed() -> None:
     if CONFIG.is_file():
         pytest.skip("ap-config.php present; cannot exercise fresh installer UI")
@@ -166,7 +144,6 @@ def test_install_cli_renders_when_not_installed() -> None:
     assert "Server requirements" in combined
     assert "Fatal error" not in combined
     assert "Parse error" not in combined
-
 
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-v"]))

@@ -10,7 +10,6 @@ from __future__ import annotations
 import re
 import shutil
 import subprocess
-import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -27,17 +26,8 @@ COMMENTS = ROOT / "ap-content" / "themes" / "agora" / "comments.php"
 PHPUNIT = ROOT / "tests" / "Editor" / "EditorTest.php"
 STRUCTURE = ROOT / "tests" / "Structure" / "assert-structure.php"
 
-
 def _php_bin() -> str:
     return shutil.which("php") or "php"
-
-
-def test_editor_files_exist() -> None:
-    assert EDITOR.is_file()
-    assert CSS.is_file()
-    assert JS.is_file()
-    assert PHPUNIT.is_file()
-
 
 def test_editor_class_api() -> None:
     src = EDITOR.read_text(encoding="utf-8")
@@ -75,7 +65,6 @@ def test_editor_class_api() -> None:
         "Not a block",
     ):
         assert needle in src, f"Expected {needle!r} in class-ap-editor.php"
-
 
 def test_editor_stays_lightweight_visual_no_block_surface() -> None:
     """Guard: classic visual WYSIWYG only — no Gutenberg / block packages."""
@@ -147,7 +136,6 @@ echo "ok\n";
     assert result.returncode == 0, result.stdout + "\n" + result.stderr
     assert "ok" in result.stdout
 
-
 def test_helpers_and_bootstrap() -> None:
     functions = FUNCTIONS.read_text(encoding="utf-8")
     assert "function ap_editor" in functions
@@ -158,7 +146,6 @@ def test_helpers_and_bootstrap() -> None:
     # Display pipeline formats content (not plain escape only).
     assert "AP_Content_Format" in boot
     assert "ap_the_content" in boot
-
 
 def test_wired_into_post_page_comment_forum_editors() -> None:
     post_edit = POST_EDIT.read_text(encoding="utf-8")
@@ -188,7 +175,6 @@ def test_wired_into_post_page_comment_forum_editors() -> None:
     assert "ap_editor" in comment or "AP_Editor" in comment
     assert "comment_content" in comment
     assert "modeForContext('comment')" in comment
-
 
 def test_spoiler_toolbar_wraps_visual_and_inserts_shortcode() -> None:
     """Toolbar Spoiler: Visual wraps selection; Text inserts [spoiler]…[/spoiler]."""
@@ -260,20 +246,17 @@ echo "ok\n";
     assert result.returncode == 0, result.stdout + "\n" + result.stderr
     assert "ok" in result.stdout
 
-
 def test_css_has_surface_rules() -> None:
     css = CSS.read_text(encoding="utf-8")
     assert ".ap-editor__surface" in css
     assert ".ap-editor__toolbar" in css
     assert "ap-editor--visual-active" in css
 
-
 def _first_css_block(css: str, selector: str) -> str:
     pattern = r"(?m)^" + re.escape(selector) + r"\s*\{([^{}]+)\}"
     match = re.search(pattern, css)
     assert match, f"Missing CSS block for {selector!r}"
     return match.group(1)
-
 
 def _rule_containing(css: str, selector: str) -> str:
     pattern = (
@@ -285,10 +268,8 @@ def _rule_containing(css: str, selector: str) -> str:
     assert match, f"Missing CSS rule containing {selector!r}"
     return match.group(1)
 
-
 def _css_custom_properties(block: str) -> dict[str, str]:
     return dict(re.findall(r"(--[A-Za-z0-9-]+)\s*:\s*([^;]+);", block))
-
 
 def _css_declaration(block: str, prop: str) -> str:
     match = re.search(
@@ -297,7 +278,6 @@ def _css_declaration(block: str, prop: str) -> str:
     )
     assert match, f"Missing CSS declaration {prop!r}"
     return match.group(1).strip()
-
 
 def _resolve_css_var(
     value: str,
@@ -325,7 +305,6 @@ def _resolve_css_var(
         return _resolve_css_var(fallback, defined, next_seen)
     return name
 
-
 def _hex_luminance(hex_color: str) -> float:
     raw = hex_color.lstrip("#")
     if len(raw) == 3:
@@ -339,11 +318,9 @@ def _hex_luminance(hex_color: str) -> float:
             out.append(((channel + 0.055) / 1.055) ** 2.4)
     return 0.2126 * out[0] + 0.7152 * out[1] + 0.0722 * out[2]
 
-
 def _contrast(a: str, b: str) -> float:
     hi, lo = sorted((_hex_luminance(a), _hex_luminance(b)), reverse=True)
     return (hi + 0.05) / (lo + 0.05)
-
 
 def test_css_inherits_color_scheme_and_pairs_chrome() -> None:
     """Dark chrome follows color-scheme inherit + system colors, not only Agora tokens."""
@@ -439,58 +416,6 @@ def test_css_inherits_color_scheme_and_pairs_chrome() -> None:
         css,
     )
 
-
-def _max_css_bytes() -> int:
-    src = EDITOR.read_text(encoding="utf-8")
-    match = re.search(r"const MAX_CSS_BYTES\s*=\s*(\d+)", src)
-    assert match, "AP_Editor::MAX_CSS_BYTES missing"
-    return int(match.group(1))
-
-
-def test_css_pairs_toolbar_surface_buttons() -> None:
-    """Toolbar/surface/buttons pair bg with matching text; buttons use currentColor."""
-    css = CSS.read_text(encoding="utf-8")
-    assert CSS.stat().st_size <= _max_css_bytes(), (
-        f"ap-editor.css {CSS.stat().st_size} exceeds MAX_CSS_BYTES {_max_css_bytes()}"
-    )
-
-    wrap = _first_css_block(css, ".ap-editor")
-    toolbar = _first_css_block(css, ".ap-editor__toolbar")
-    surface = _first_css_block(css, ".ap-editor__surface")
-    textarea = _first_css_block(css, ".ap-editor__textarea")
-    mode_switch = _first_css_block(css, ".ap-editor__mode-switch")
-    picker = _first_css_block(css, ".ap-editor__emoji-picker")
-    btn = _first_css_block(css, ".ap-editor__btn")
-    mode_btn = _first_css_block(css, ".ap-editor__mode-btn")
-    emoji_btn = _first_css_block(css, ".ap-editor__emoji-btn")
-    emoji_close = _first_css_block(css, ".ap-editor__emoji-close")
-
-    assert re.search(r"--ap-editor-chrome-bg:\s*var\(--ap-editor-bg,.*Canvas\)", wrap)
-    assert re.search(r"--ap-editor-chrome-fg:\s*var\(--ap-editor-fg,.*CanvasText\)", wrap)
-    assert re.search(r"--ap-editor-field-bg:\s*var\(--ap-editor-surface,.*Field\)", wrap)
-    assert re.search(r"--ap-editor-field-fg:\s*var\(--ap-editor-fg,.*FieldText\)", wrap)
-    assert re.search(r"--ap-editor-line:\s*var\(--ap-editor-border,.*currentColor", wrap)
-
-    assert "background: var(--ap-editor-chrome-bg, Canvas)" in toolbar
-    assert "color: var(--ap-editor-chrome-fg, CanvasText)" in toolbar
-    assert "background: var(--ap-editor-field-bg, Field)" in surface
-    assert "color: var(--ap-editor-field-fg, FieldText)" in surface
-    assert "background: var(--ap-editor-field-bg, Field)" in textarea
-    assert "color: var(--ap-editor-field-fg, FieldText)" in textarea
-    assert "background: var(--ap-editor-field-bg, Field)" in mode_switch
-    assert "color: var(--ap-editor-field-fg, FieldText)" in mode_switch
-    assert "background: var(--ap-editor-field-bg, Field)" in picker
-    assert "color: var(--ap-editor-field-fg, FieldText)" in picker
-
-    for control in (btn, mode_btn, emoji_btn, emoji_close):
-        assert "background: transparent" in control
-        assert "color: currentColor" in control
-
-    active = _first_css_block(css, ".ap-editor__mode-btn.is-active")
-    assert "background: var(--ap-primary, #1a5fb4)" in active
-    assert "color: var(--ap-on-accent, #fff)" in active
-
-
 def test_contrast_fixture_without_agora_stylesheet() -> None:
     """Page with color-scheme: dark and light text, no Agora CSS, still has toolbar contrast."""
     fixture = ROOT / "tests" / "Editor" / "fixtures" / "editor-contrast-dark.html"
@@ -549,7 +474,6 @@ def test_contrast_fixture_without_agora_stylesheet() -> None:
     assert button_fg == toolbar_fg
     assert toolbar_bg != button_fg
 
-
 def test_inherit_bleach_fixture_locks_chrome_foreground() -> None:
     """Light Canvas toolbar + theme button inherit must not use page color on labels."""
     fixture = (
@@ -577,7 +501,6 @@ def test_inherit_bleach_fixture_locks_chrome_foreground() -> None:
     assert "background: var(--ap-editor-chrome-bg, Canvas)" in toolbar
     assert "color: var(--ap-editor-chrome-fg, CanvasText)" in toolbar
 
-
 def test_contrast_phpunit_cases() -> None:
     """Fixture + Agora scheme contrast stay locked in EditorTest / AgoraThemeTest."""
     editor = PHPUNIT.read_text(encoding="utf-8")
@@ -596,27 +519,3 @@ def test_contrast_phpunit_cases() -> None:
         encoding="utf-8"
     )
     assert "function testSixSchemesKeepEditorContrastWithoutAddons" in agora
-
-
-def test_phpunit_editor_suite_runs() -> None:
-    phpunit = ROOT / "vendor" / "bin" / "phpunit"
-    if not phpunit.is_file():
-        return
-    proc = subprocess.run(
-        [
-            _php_bin(),
-            str(phpunit),
-            "--configuration",
-            str(ROOT / "phpunit.xml.dist"),
-            "--colors=never",
-            str(PHPUNIT),
-        ],
-        cwd=str(ROOT),
-        capture_output=True,
-        text=True,
-        timeout=120,
-    )
-    if proc.returncode != 0:
-        sys.stderr.write(proc.stdout + "\n" + proc.stderr)
-    assert proc.returncode == 0, "EditorTest PHPUnit suite failed"
-

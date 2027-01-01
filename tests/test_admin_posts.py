@@ -21,10 +21,8 @@ BOOTSTRAP = ROOT / "ap-includes" / "bootstrap.php"
 FUNCTIONS = ROOT / "ap-includes" / "functions.php"
 PHPUNIT_POSTS = ROOT / "tests" / "Admin" / "AdminPostsTest.php"
 
-
 def _php_bin() -> str:
     return shutil.which("php") or "php"
-
 
 def test_admin_files_exist() -> None:
     required = [
@@ -45,7 +43,6 @@ def test_admin_files_exist() -> None:
     ]
     for path in required:
         assert path.is_file(), f"Missing {path.relative_to(ROOT)}"
-
 
 def test_admin_classes_define_core_api() -> None:
     list_src = (ADMIN / "includes" / "class-ap-posts-list-table.php").read_text(
@@ -107,7 +104,6 @@ def test_admin_classes_define_core_api() -> None:
     ):
         assert needle in admin_src, f"Expected {needle!r} in AP_Admin"
 
-
 def test_functions_expose_nonce_and_escape_helpers() -> None:
     src = FUNCTIONS.read_text(encoding="utf-8")
     for needle in (
@@ -124,11 +120,9 @@ def test_functions_expose_nonce_and_escape_helpers() -> None:
     ):
         assert needle in src, f"Expected {needle!r} in functions.php"
 
-
 def test_bootstrap_loads_nonce_class() -> None:
     src = BOOTSTRAP.read_text(encoding="utf-8")
     assert "class-ap-nonce.php" in src
-
 
 def test_structure_assert_lists_admin_screens() -> None:
     src = STRUCTURE.read_text(encoding="utf-8")
@@ -141,7 +135,6 @@ def test_structure_assert_lists_admin_screens() -> None:
     ):
         assert needle in src, f"Expected {needle!r} in assert-structure.php"
 
-
 def test_phpunit_author_assignment_cases_exist() -> None:
     assert PHPUNIT_POSTS.is_file(), "Missing AdminPostsTest.php"
     src = PHPUNIT_POSTS.read_text(encoding="utf-8")
@@ -152,33 +145,6 @@ def test_phpunit_author_assignment_cases_exist() -> None:
         "function testCraftedPostAuthorIgnored",
     ):
         assert needle in src, f"Expected {needle!r} in AdminPostsTest.php"
-
-
-def test_author_assignment_runtime_via_phpunit() -> None:
-    """Run the ACP author picker save cases when vendor is present."""
-    phpunit = ROOT / "vendor" / "bin" / "phpunit"
-    if not phpunit.is_file():
-        return
-    result = subprocess.run(
-        [
-            _php_bin(),
-            str(phpunit),
-            "--configuration",
-            str(ROOT / "phpunit.xml.dist"),
-            "--filter",
-            "testCreateAsOtherAuthor|testUpdateAsOtherAuthor|"
-            "testNoCapCannotReassignAuthor|testCraftedPostAuthorIgnored",
-            str(PHPUNIT_POSTS),
-        ],
-        cwd=str(ROOT),
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    combined = (result.stdout or "") + (result.stderr or "")
-    assert result.returncode == 0, combined
-    assert "OK" in (result.stdout or "")
-
 
 def test_list_and_save_via_php() -> None:
     """Runtime: list table + create post/page + bulk trash."""
@@ -260,7 +226,6 @@ def test_list_and_save_via_php() -> None:
     combined = (result.stdout or "") + (result.stderr or "")
     assert result.returncode == 0, combined
     assert "OK" in (result.stdout or "")
-
 
 if __name__ == "__main__":
     sys.exit(__import__("pytest").main([__file__, "-v"]))

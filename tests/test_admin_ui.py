@@ -8,8 +8,6 @@ Runnable via:
 from __future__ import annotations
 
 import shutil
-import subprocess
-import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -20,15 +18,8 @@ CSS = ADMIN / "css" / "admin.css"
 ADMIN_CLASS = ADMIN / "includes" / "class-ap-admin.php"
 PHPUNIT = ROOT / "tests" / "Admin" / "AdminUiTest.php"
 
-
 def _php_bin() -> str:
     return shutil.which("php") or "php"
-
-
-def test_admin_ui_files_exist() -> None:
-    for path in (HEADER, FOOTER, CSS, ADMIN_CLASS, PHPUNIT):
-        assert path.is_file(), f"Missing {path.relative_to(ROOT)}"
-
 
 def test_header_responsive_shell() -> None:
     src = HEADER.read_text(encoding="utf-8")
@@ -53,7 +44,6 @@ def test_header_responsive_shell() -> None:
     ):
         assert needle in src, f"Header missing {needle!r}"
 
-
 def test_footer_menu_script() -> None:
     src = FOOTER.read_text(encoding="utf-8")
     for needle in (
@@ -74,7 +64,6 @@ def test_footer_menu_script() -> None:
     assert "if ($ap_show_donation)" not in src
     assert "showDonationButton" not in src
     assert "Donate" in src
-
 
 def test_admin_css_responsive_rules() -> None:
     css = CSS.read_text(encoding="utf-8")
@@ -98,7 +87,6 @@ def test_admin_css_responsive_rules() -> None:
     ):
         assert needle in css, f"admin.css missing {needle!r}"
 
-
 def test_admin_helpers_in_class() -> None:
     src = ADMIN_CLASS.read_text(encoding="utf-8")
     for needle in (
@@ -116,7 +104,6 @@ def test_admin_helpers_in_class() -> None:
     ):
         assert needle in src, f"AP_Admin missing {needle!r}"
 
-
 def test_login_color_mode() -> None:
     login = ADMIN / "login.php"
     src = login.read_text(encoding="utf-8")
@@ -127,22 +114,3 @@ def test_login_color_mode() -> None:
         "ap-login-tagline",
     ):
         assert needle in src, f"Login missing {needle!r}"
-
-
-def test_phpunit_admin_ui() -> None:
-    phpunit = ROOT / "vendor" / "bin" / "phpunit"
-    if not phpunit.is_file():
-        # Fallback: structure-only assertions already covered above.
-        return
-    cmd = [
-        _php_bin(),
-        str(phpunit),
-        "--configuration",
-        str(ROOT / "phpunit.xml.dist"),
-        str(PHPUNIT),
-    ]
-    result = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True)
-    if result.returncode != 0:
-        sys.stdout.write(result.stdout)
-        sys.stderr.write(result.stderr)
-    assert result.returncode == 0, "AdminUiTest PHPUnit suite failed"

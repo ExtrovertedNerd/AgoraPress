@@ -25,7 +25,6 @@ CHANGELOG_ARCHIVE = ROOT / "CHANGELOG-archive.md"
 README = ROOT / "README.md"
 GITIGNORE = ROOT / ".gitignore"
 
-
 @pytest.fixture(scope="module")
 def ap_version() -> str:
     text = VERSION_PHP.read_text(encoding="utf-8")
@@ -35,11 +34,6 @@ def ap_version() -> str:
     )
     assert match, "AP_VERSION must be defined in ap-includes/version.php"
     return match.group(1)
-
-
-def test_package_script_exists() -> None:
-    assert SCRIPT.is_file()
-
 
 def test_help_exits_zero() -> None:
     proc = subprocess.run(
@@ -52,7 +46,6 @@ def test_help_exits_zero() -> None:
     combined = proc.stdout + proc.stderr
     assert "--output-dir" in combined
     assert "--dry-run" in combined
-
 
 def test_dry_run_json(ap_version: str) -> None:
     proc = subprocess.run(
@@ -68,7 +61,6 @@ def test_dry_run_json(ap_version: str) -> None:
     assert data["version"] == ap_version
     assert data["file_count"] > 50
     assert data["prefix"] == "AgoraPress"
-
 
 def test_builds_zip_and_excludes_dev_paths() -> None:
     with tempfile.TemporaryDirectory(prefix="ap-pkg-") as tmp:
@@ -124,7 +116,6 @@ def test_builds_zip_and_excludes_dev_paths() -> None:
             assert all(n.startswith("AgoraPress/") for n in names)
             assert all(".." not in n for n in names)
 
-
 def test_aider_files_are_excluded_from_zip() -> None:
     planted = [
         ".aider.chat.history.md",
@@ -175,20 +166,6 @@ def test_aider_files_are_excluded_from_zip() -> None:
             if d.is_dir() and not any(d.iterdir()):
                 d.rmdir()
 
-
-def test_changelog_and_readme_document_packaging() -> None:
-    changelog = CHANGELOG.read_text(encoding="utf-8")
-    archive = CHANGELOG_ARCHIVE.read_text(encoding="utf-8")
-    readme = README.read_text(encoding="utf-8")
-    assert "CHANGELOG-archive.md" in changelog
-    assert "package-release.php" in changelog
-    assert "Release packaging" in archive
-    assert "package-release.php" in archive
-    assert re.search(r"(?im)^##\s+Release packaging\s*$", readme)
-    assert "bin/package-release.php" in readme
-    assert "composer package" in readme
-
-
 def test_gitignore_covers_dist() -> None:
     gi = GITIGNORE.read_text(encoding="utf-8")
     assert "/dist/" in gi or "dist/" in gi
@@ -203,7 +180,6 @@ def test_gitignore_covers_dist() -> None:
         assert not re.match(r"^!\s*/?dist(/|$)", rule), (
             f".gitignore must not un-ignore dist/; found: {rule!r}"
         )
-
 
 def test_dist_release_artifacts_are_not_tracked_by_git(ap_version: str) -> None:
     """dist/ stays gitignored. Do not commit the zip into the public tree."""

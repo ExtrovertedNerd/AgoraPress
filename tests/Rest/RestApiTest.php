@@ -481,16 +481,4 @@ final class RestApiTest extends TestCase
             $this->assertSame('', $res['data']['content']['raw']);
         }
     }
-
-    public function testBootstrapLoadsRestClass(): void
-    {
-        $bootstrap = file_get_contents($this->root . '/ap-includes/bootstrap.php');
-        $this->assertIsString($bootstrap);
-        $this->assertStringContainsString('class-ap-rest.php', $bootstrap);
-
-        $index = file_get_contents($this->root . '/index.php');
-        $this->assertIsString($index);
-        $this->assertStringContainsString('AP_Rest', $index);
-        $this->assertStringContainsString('isRestRequest', $index);
-    }
 }

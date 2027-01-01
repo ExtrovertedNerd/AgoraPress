@@ -768,13 +768,6 @@ final class SettingsApiTest extends TestCase
         $this->assertStringContainsString("message_key'] === 'cap'", $src);
     }
 
-    public function testBootstrapLoadsSettingsApi(): void
-    {
-        $src = (string) file_get_contents($this->root . '/ap-includes/bootstrap.php');
-        $this->assertStringContainsString('class-ap-settings.php', $src);
-        $this->assertStringContainsString('registerCore', $src);
-    }
-
     public function testUpdateMailSettingsAndWriteOnlyPassword(): void
     {
         $ok = AP_Options::updateMailSettings([

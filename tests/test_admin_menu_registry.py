@@ -8,8 +8,6 @@ Runnable via:
 from __future__ import annotations
 
 import shutil
-import subprocess
-import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -17,15 +15,8 @@ MENU_CLASS = ROOT / "ap-includes" / "class-ap-admin-menu.php"
 BOOTSTRAP = ROOT / "ap-includes" / "bootstrap.php"
 PHPUNIT = ROOT / "tests" / "Admin" / "AdminMenuRegistryTest.php"
 
-
 def _php_bin() -> str:
     return shutil.which("php") or "php"
-
-
-def test_admin_menu_files_exist() -> None:
-    assert MENU_CLASS.is_file()
-    assert PHPUNIT.is_file()
-
 
 def test_admin_menu_class_surface() -> None:
     src = MENU_CLASS.read_text(encoding="utf-8")
@@ -55,13 +46,6 @@ def test_admin_menu_class_surface() -> None:
     ):
         assert needle in src, f"Expected {needle!r} in class-ap-admin-menu.php"
 
-
-def test_ap_register_admin_page_function_exists() -> None:
-    funcs = (ROOT / "ap-includes" / "functions.php").read_text(encoding="utf-8")
-    assert "function ap_register_admin_page" in funcs
-    assert "AP_Admin_Menu::register" in funcs
-
-
 def test_ap_get_admin_page_list_helpers_exist() -> None:
     funcs = (ROOT / "ap-includes" / "functions.php").read_text(encoding="utf-8")
     for needle in (
@@ -75,7 +59,6 @@ def test_ap_get_admin_page_list_helpers_exist() -> None:
         "AP_Admin_Menu::forPlugin",
     ):
         assert needle in funcs, f"Expected {needle!r} in functions.php"
-
 
 def test_wp_admin_menu_page_shims_exist() -> None:
     """Phase 4: add_options_page / add_menu_page / add_submenu_page / add_plugins_page."""
@@ -106,12 +89,6 @@ def test_wp_admin_menu_page_shims_exist() -> None:
     ):
         assert needle in menu, f"Expected {needle!r} in class-ap-admin-menu.php"
 
-
-def test_bootstrap_loads_admin_menu() -> None:
-    src = BOOTSTRAP.read_text(encoding="utf-8")
-    assert "class-ap-admin-menu.php" in src
-
-
 def test_admin_bootstrap_fires_admin_menu_hooks() -> None:
     """Phase 4: admin_menu / ap_admin_menu fire on authenticated admin bootstrap."""
     admin_boot = ROOT / "ap-admin" / "admin-bootstrap.php"
@@ -134,7 +111,6 @@ def test_admin_bootstrap_fires_admin_menu_hooks() -> None:
         "ADMIN_MENU_HOOK_WP",
     ):
         assert needle in src, f"Expected {needle!r} in class-ap-admin.php"
-
 
 def test_phpunit_covers_register_duplicate_missing_callback() -> None:
     """Phase 1 acceptance: register, duplicate id, missing callback."""
@@ -161,23 +137,3 @@ def test_phpunit_covers_register_duplicate_missing_callback() -> None:
         "testWpShimsViaAdminMenuHook",
     ):
         assert f"function {method}" in src, f"Expected {method} in AdminMenuRegistryTest"
-
-
-def test_phpunit_admin_menu_registry() -> None:
-    cmd = [
-        _php_bin(),
-        str(ROOT / "vendor" / "bin" / "phpunit"),
-        "--colors=never",
-        str(PHPUNIT),
-    ]
-    result = subprocess.run(
-        cmd,
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if result.returncode != 0:
-        sys.stderr.write(result.stdout)
-        sys.stderr.write(result.stderr)
-    assert result.returncode == 0, "AdminMenuRegistryTest failed"

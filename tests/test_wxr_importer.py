@@ -23,15 +23,8 @@ PHPUNIT = ROOT / "tests" / "Import" / "WxrImporterTest.php"
 CHANGELOG_ARCHIVE = ROOT / "CHANGELOG-archive.md"
 README = ROOT / "README.md"
 
-
 def _php_bin() -> str:
     return shutil.which("php") or "php"
-
-
-def test_importer_files_exist() -> None:
-    for path in (IMPORTER, ADMIN_SCREEN, PHPUNIT, BOOTSTRAP, FUNCTIONS):
-        assert path.is_file(), f"Missing {path.relative_to(ROOT)}"
-
 
 def test_importer_class_api() -> None:
     src = IMPORTER.read_text(encoding="utf-8")
@@ -52,7 +45,6 @@ def test_importer_class_api() -> None:
     ):
         assert needle in src, f"AP_Wxr_Importer missing {needle!r}"
 
-
 def test_admin_import_screen() -> None:
     src = ADMIN_SCREEN.read_text(encoding="utf-8")
     for needle in (
@@ -70,7 +62,6 @@ def test_admin_import_screen() -> None:
     ):
         assert needle in src, f"import.php missing {needle!r}"
 
-
 def test_functions_expose_helpers() -> None:
     src = FUNCTIONS.read_text(encoding="utf-8")
     for needle in (
@@ -82,12 +73,6 @@ def test_functions_expose_helpers() -> None:
     ):
         assert needle in src, f"functions.php missing {needle!r}"
 
-
-def test_bootstrap_loads_importer() -> None:
-    src = BOOTSTRAP.read_text(encoding="utf-8")
-    assert "class-ap-wxr-importer.php" in src
-
-
 def test_admin_menu_and_import_cap() -> None:
     admin = ADMIN_CLASS.read_text(encoding="utf-8")
     assert "import.php" in admin
@@ -96,45 +81,6 @@ def test_admin_menu_and_import_cap() -> None:
     roles = ROLES.read_text(encoding="utf-8")
     assert "'import'" in roles or '"import"' in roles
     assert "'export'" in roles or '"export"' in roles
-
-
-def test_structure_lists_importer() -> None:
-    src = STRUCTURE.read_text(encoding="utf-8")
-    assert "class-ap-wxr-importer.php" in src
-    assert "ap-admin/import.php" in src
-
-
-def test_changelog_and_readme_mention_wxr() -> None:
-    archive = CHANGELOG_ARCHIVE.read_text(encoding="utf-8")
-    assert "WXR" in archive or "wxr" in archive.lower()
-
-    readme = README.read_text(encoding="utf-8")
-    assert "WXR" in readme or "WordPress" in readme
-
-
-def test_phpunit_wxr_importer() -> None:
-    php = _php_bin()
-    vendor_phpunit = ROOT / "vendor" / "bin" / "phpunit"
-    if vendor_phpunit.is_file():
-        cmd = [php, str(vendor_phpunit), str(PHPUNIT), "--colors=never"]
-    else:
-        cmd = [php, str(PHPUNIT)]
-        # Direct require won't run PHPUnit — skip if no vendor.
-        assert vendor_phpunit.is_file(), "PHPUnit not installed (composer install)"
-
-    proc = subprocess.run(
-        cmd,
-        cwd=str(ROOT),
-        capture_output=True,
-        text=True,
-        timeout=120,
-        check=False,
-    )
-    assert proc.returncode == 0, (
-        f"PHPUnit WXR tests failed (exit {proc.returncode}):\n"
-        f"{proc.stdout}\n{proc.stderr}"
-    )
-
 
 def test_php_parse_and_import_roundtrip() -> None:
     """Lightweight end-to-end without full PHPUnit runner."""

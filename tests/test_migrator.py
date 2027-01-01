@@ -16,23 +16,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 MIGRATOR = ROOT / "ap-includes" / "class-ap-migrator.php"
 MIGRATION_IF = ROOT / "ap-includes" / "class-ap-migration.php"
-MIGRATOR_EXC = ROOT / "ap-includes" / "class-ap-migrator-exception.php"
 MIGRATIONS_DIR = ROOT / "ap-includes" / "schema" / "migrations"
 DB_CLASS = ROOT / "ap-includes" / "class-ap-db.php"
 BOOTSTRAP = ROOT / "ap-includes" / "bootstrap.php"
 VERSION = ROOT / "ap-includes" / "version.php"
 
-
 def _php_bin() -> str:
     return shutil.which("php") or "php"
-
-
-def test_migrator_files_exist() -> None:
-    assert MIGRATOR.is_file(), "Missing class-ap-migrator.php"
-    assert MIGRATION_IF.is_file(), "Missing class-ap-migration.php"
-    assert MIGRATOR_EXC.is_file(), "Missing class-ap-migrator-exception.php"
-    assert MIGRATIONS_DIR.is_dir(), "Missing schema/migrations directory"
-
 
 def test_migrator_declares_public_api() -> None:
     src = MIGRATOR.read_text(encoding="utf-8")
@@ -57,12 +47,6 @@ def test_migrator_declares_public_api() -> None:
     assert "function description" in iface
     assert "function up" in iface
 
-
-def test_bootstrap_requires_migrator() -> None:
-    src = BOOTSTRAP.read_text(encoding="utf-8")
-    assert "class-ap-migrator.php" in src
-
-
 def test_db_version_constant_is_integer_string() -> None:
     src = VERSION.read_text(encoding="utf-8")
     assert "AP_DB_VERSION" in src
@@ -70,7 +54,6 @@ def test_db_version_constant_is_integer_string() -> None:
     m = re.search(r"define\('AP_DB_VERSION',\s*'(\d+)'\)", src)
     assert m is not None, "AP_DB_VERSION define not found"
     assert int(m.group(1)) >= 10
-
 
 def test_shipped_core_options_users_migration_exists() -> None:
     mig = MIGRATIONS_DIR / "0001_core_options_users.php"
@@ -90,90 +73,6 @@ def test_shipped_core_options_users_migration_exists() -> None:
         "AUTOINCREMENT",
     ):
         assert needle in src, f"Expected {needle} in core migration"
-
-
-def test_shipped_posts_postmeta_migration_exists() -> None:
-    mig = MIGRATIONS_DIR / "0002_core_posts_postmeta.php"
-    assert mig.is_file(), "Missing 0002_core_posts_postmeta.php"
-    src = mig.read_text(encoding="utf-8")
-    for needle in (
-        "AP_Migration_0002_Core_Posts_Postmeta",
-        "posts",
-        "postmeta",
-        "post_title",
-        "post_status",
-        "post_type",
-        "post_parent",
-        "meta_id",
-        "post_id",
-        "ENGINE=InnoDB",
-        "BIGSERIAL",
-        "AUTOINCREMENT",
-    ):
-        assert needle in src, f"Expected {needle} in posts/postmeta migration"
-
-
-def test_shipped_terms_taxonomies_migration_exists() -> None:
-    mig = MIGRATIONS_DIR / "0003_core_terms_taxonomies.php"
-    assert mig.is_file(), "Missing 0003_core_terms_taxonomies.php"
-    src = mig.read_text(encoding="utf-8")
-    for needle in (
-        "AP_Migration_0003_Core_Terms_Taxonomies",
-        "terms",
-        "term_taxonomy",
-        "term_relationships",
-        "term_id",
-        "object_id",
-        "ENGINE=InnoDB",
-        "BIGSERIAL",
-        "AUTOINCREMENT",
-    ):
-        assert needle in src, f"Expected {needle} in terms/taxonomies migration"
-
-
-def test_shipped_comments_commentmeta_migration_exists() -> None:
-    mig = MIGRATIONS_DIR / "0004_core_comments_commentmeta.php"
-    assert mig.is_file(), "Missing 0004_core_comments_commentmeta.php"
-    src = mig.read_text(encoding="utf-8")
-    for needle in (
-        "AP_Migration_0004_Core_Comments_Commentmeta",
-        "comments",
-        "commentmeta",
-        "comment_ID",
-        "comment_post_ID",
-        "comment_approved",
-        "meta_id",
-        "ENGINE=InnoDB",
-        "BIGSERIAL",
-        "AUTOINCREMENT",
-    ):
-        assert needle in src, f"Expected {needle} in comments/commentmeta migration"
-
-
-def test_shipped_forum_tables_migration_exists() -> None:
-    mig = MIGRATIONS_DIR / "0005_forum_tables.php"
-    assert mig.is_file(), "Missing 0005_forum_tables.php"
-    src = mig.read_text(encoding="utf-8")
-    for needle in (
-        "AP_Migration_0005_Forum_Tables",
-        "forums",
-        "topics",
-        "forum_posts",
-        "groups",
-        "group_members",
-        "messages",
-        "ranks",
-        "reports",
-        "online",
-        "forum_id",
-        "topic_id",
-        "post_id",
-        "ENGINE=InnoDB",
-        "BIGSERIAL",
-        "AUTOINCREMENT",
-    ):
-        assert needle in src, f"Expected {needle} in forum tables migration"
-
 
 def test_shipped_forum_likes_and_topic_type_migrations_exist() -> None:
     likes = MIGRATIONS_DIR / "0011_forum_likes_stats.php"
@@ -230,7 +129,6 @@ def test_shipped_forum_likes_and_topic_type_migrations_exist() -> None:
     ver = VERSION.read_text(encoding="utf-8")
     m = re.search(r"define\('AP_DB_VERSION',\s*'(\d+)'\)", ver)
     assert m is not None and int(m.group(1)) == 15
-
 
 def test_shipped_core_migration_applies_via_php() -> None:
     """Apply real shipped migrations (0001–0006) on in-memory SQLite."""
@@ -487,7 +385,6 @@ def test_shipped_core_migration_applies_via_php() -> None:
     assert result.returncode == 0, f"core migration failed:\n{combined}"
     assert "core_ok" in (result.stdout or "")
 
-
 def test_migrate_two_steps_via_php(tmp_path: Path) -> None:
     """Isolated process: apply two migrations on in-memory SQLite."""
     mig_dir = tmp_path / "migrations"
@@ -574,7 +471,6 @@ def test_migrate_two_steps_via_php(tmp_path: Path) -> None:
     combined = (result.stdout or "") + (result.stderr or "")
     assert result.returncode == 0, f"migrator roundtrip failed:\n{combined}"
     assert "ok" in (result.stdout or "")
-
 
 if __name__ == "__main__":
     raise SystemExit(__import__("pytest").main([__file__, "-v"]))

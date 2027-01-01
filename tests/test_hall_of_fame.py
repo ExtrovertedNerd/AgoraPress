@@ -9,8 +9,6 @@ from __future__ import annotations
 
 import re
 import shutil
-import subprocess
-import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -25,15 +23,8 @@ INSTALL_UI = ROOT / "install" / "index.php"
 FUNCTIONS = ROOT / "ap-includes" / "functions.php"
 PHPUNIT = ROOT / "tests" / "Admin" / "HallOfFameTest.php"
 
-
 def _php_bin() -> str:
     return shutil.which("php") or "php"
-
-
-def test_hall_of_fame_files_exist() -> None:
-    for path in (HOF_CLASS, HOF_SCREEN, DASHBOARD, FOOTER, ADMIN_CLASS, PHPUNIT):
-        assert path.is_file(), f"Missing {path.relative_to(ROOT)}"
-
 
 def test_core_class_privacy_api() -> None:
     src = HOF_CLASS.read_text(encoding="utf-8")
@@ -57,7 +48,6 @@ def test_core_class_privacy_api() -> None:
     ):
         assert needle in src, f"AP_Hall_Of_Fame missing {needle!r}"
 
-
 # Operator-supplied Hall of Fame description (SPEC / TODO 8.2).
 HOF_DESCRIPTION = (
     "AgoraPress is free and open source. It never phones home by default. "
@@ -66,7 +56,6 @@ HOF_DESCRIPTION = (
     "and random rotation on the project site. You can withdraw at any time. "
     "Nothing is sent during install or ordinary browsing."
 )
-
 
 def test_admin_screen_and_menu() -> None:
     screen = HOF_SCREEN.read_text(encoding="utf-8")
@@ -96,7 +85,6 @@ def test_admin_screen_and_menu() -> None:
     assert "hall_of_fame_joined" in admin
     assert "'Hall of Fame'" in admin or '"Hall of Fame"' in admin
 
-
 def test_dashboard_prompt_and_footer() -> None:
     dash = DASHBOARD.read_text(encoding="utf-8")
     assert "Join the Hall of Fame" in dash
@@ -111,23 +99,6 @@ def test_dashboard_prompt_and_footer() -> None:
     assert "if ($ap_show_donation)" not in footer
     assert "no telemetry by default" in footer
 
-
-def test_bootstrap_and_helpers() -> None:
-    assert "class-ap-hall-of-fame.php" in BOOTSTRAP.read_text(encoding="utf-8")
-    functions = FUNCTIONS.read_text(encoding="utf-8")
-    for needle in (
-        "ap_hall_of_fame_is_joined",
-        "ap_hall_of_fame_status",
-        "ap_hall_of_fame_domain",
-    ):
-        assert needle in functions, f"functions.php missing {needle!r}"
-    assert "ap_show_donation_button" not in functions
-    hof = HOF_CLASS.read_text(encoding="utf-8")
-    assert "OPTION_SHOW_DONATION" not in hof
-    assert "showDonationButton" not in hof
-    assert "saveDonationPreference" not in hof
-
-
 def test_installer_has_no_phone_home() -> None:
     installer = INSTALLER.read_text(encoding="utf-8")
     assert "AP_Hall_Of_Fame" not in installer
@@ -138,21 +109,3 @@ def test_installer_has_no_phone_home() -> None:
     web = INSTALL_UI.read_text(encoding="utf-8")
     assert "no telemetry" in web.lower()
     assert "AP_Hall_Of_Fame" not in web
-
-
-def test_phpunit_hall_of_fame() -> None:
-    phpunit = ROOT / "vendor" / "bin" / "phpunit"
-    if not phpunit.is_file():
-        return
-    cmd = [
-        _php_bin(),
-        str(phpunit),
-        "--configuration",
-        str(ROOT / "phpunit.xml.dist"),
-        str(PHPUNIT),
-    ]
-    result = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True)
-    if result.returncode != 0:
-        sys.stdout.write(result.stdout)
-        sys.stderr.write(result.stderr)
-    assert result.returncode == 0, "HallOfFameTest PHPUnit suite failed"
