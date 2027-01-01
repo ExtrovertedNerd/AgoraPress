@@ -292,6 +292,53 @@ final class CiHygieneTest extends TestCase
         }
         $this->assertSame([], $missing, 'Do not delete pre-existing test files to look green');
 
+        // Collect the tests directory, as CI does. Naming each protected file
+        // explicitly would bypass conftest.py and pytest.ini exclusions.
+        $python = null;
+        foreach (['python', 'python3'] as $candidate) {
+            $probe = [];
+            $probeExit = 0;
+            exec(
+                'cd ' . escapeshellarg($this->root) . ' && ' . $candidate . ' -m pytest --version 2>&1',
+                $probe,
+                $probeExit
+            );
+            if ($probeExit === 0) {
+                $python = $candidate;
+                break;
+            }
+        }
+        $this->assertNotNull($python, 'pytest is required to verify protected pytest files');
+
+        $pyOutput = [];
+        $pyExit = 0;
+        exec(
+            'cd ' . escapeshellarg($this->root) . ' && ' . $python
+                . ' -m pytest --collect-only -q -p no:cacheprovider --color=no tests 2>&1',
+            $pyOutput,
+            $pyExit
+        );
+        $pyBody = implode("\n", $pyOutput);
+        $this->assertSame(0, $pyExit, "pytest --collect-only failed:\n" . $pyBody);
+
+        $collected = [];
+        foreach ($pyOutput as $line) {
+            if (str_contains($line, '::')) {
+                $collected[explode('::', trim($line), 2)[0]] = true;
+            }
+        }
+        $emptyPytest = [];
+        foreach ($pytest as $relative) {
+            if (!isset($collected[$relative])) {
+                $emptyPytest[] = $relative;
+            }
+        }
+        $this->assertSame(
+            [],
+            $emptyPytest,
+            'pytest must collect at least one test from every protected pytest file'
+        );
+
         $runner = $this->root . '/vendor/bin/phpunit';
         if (!is_file($runner)) {
             $this->markTestSkipped('vendor/bin/phpunit not installed');

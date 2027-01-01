@@ -527,11 +527,48 @@ final class PluginInstallerTest extends TestCase
         clearstatcache(true, $zipPath);
         $this->assertSame(41943041, filesize($zipPath));
 
-        $result = AP_Plugin_Installer::installFromZip($zipPath, [
-            'plugins_root' => $this->tempPlugins,
-        ]);
+        // PHP does not allow changing these upload limits at runtime, so run
+        // the installer in a new PHP process with both limits above 40 MiB.
+        $code = <<<'PHP'
+require $argv[1] . '/ap-includes/class-ap-plugin-installer.php';
+$result = AP_Plugin_Installer::installFromZip($argv[2], ['plugins_root' => $argv[3]]);
+echo json_encode([
+    'upload_max_filesize' => ini_get('upload_max_filesize'),
+    'post_max_size' => ini_get('post_max_size'),
+    'max' => AP_Plugin_Installer::maxUploadBytes(),
+    'result' => $result,
+]);
+PHP;
+        $cmd = implode(' ', array_map('escapeshellarg', [
+            PHP_BINARY !== '' ? PHP_BINARY : 'php',
+            '-d',
+            'upload_max_filesize=128M',
+            '-d',
+            'post_max_size=128M',
+            '-d',
+            'memory_limit=512M',
+            '-r',
+            $code,
+            '--',
+            $this->root,
+            $zipPath,
+            $this->tempPlugins,
+        ])) . ' 2>&1';
+        $output = [];
+        $exit = 0;
+        exec($cmd, $output, $exit);
+        $this->assertSame(0, $exit, implode("\n", $output));
+        $data = json_decode(implode("\n", $output), true);
+        $this->assertIsArray($data, implode("\n", $output));
+        $this->assertSame('128M', $data['upload_max_filesize']);
+        $this->assertSame('128M', $data['post_max_size']);
+        $this->assertSame(41943040, $data['max']);
+        $result = $data['result'];
         $this->assertFalse($result['ok']);
-        $this->assertStringContainsString('exceeds the maximum size', implode(' ', $result['errors']));
+        $this->assertSame(
+            ['Plugin zip exceeds the maximum size of 40 MB.'],
+            $result['errors']
+        );
         $this->assertSame([], glob($this->tempPlugins . '/*') ?: []);
     }
 }
